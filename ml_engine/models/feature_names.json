@@ -1,0 +1,17 @@
+[
+  "latency_ms_mean",
+  "latency_ms_max",
+  "latency_ms_roc",
+  "packet_loss_pct_mean",
+  "packet_loss_pct_max",
+  "tx_bytes_rate_mean",
+  "tx_bytes_rate_roc",
+  "rx_bytes_rate_mean",
+  "tx_errors_rate_mean",
+  "tx_errors_rate_max",
+  "cpu_pct_mean",
+  "cpu_pct_max",
+  "bgp_established",
+  "ospf_established",
+  "ping_rtt_std"
+]

@@ -1,0 +1,200 @@
+version: "3.9"
+
+# ============================================================
+# PRAGYA — Air-Gapped Predictive NOC Copilot
+# Full stack Docker Compose orchestration
+# All services run on an isolated bridge network.
+# ZERO outbound internet access required at runtime.
+# ============================================================
+
+networks:
+  pragya-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data:
+  chroma_data:
+  # ollama_data removed — Ollama runs natively on Windows host
+
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: pragya-postgres
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.10
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pragya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pragya_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-pragya}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pragya"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Prometheus ─────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.51.2
+    container_name: pragya-prometheus
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.11
+    volumes:
+      - ./telemetry/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-remote-write-receiver"
+    ports:
+      - "9090:9090"
+
+  # ── Telegraf ───────────────────────────────────────────
+  telegraf:
+    build:
+      context: ./telemetry/telegraf
+      dockerfile: Dockerfile
+    container_name: pragya-telegraf
+    user: root
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.12
+    volumes:
+      - ./telemetry/telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+      - ./telemetry/telegraf/scripts:/etc/telegraf/scripts:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      HOST_PROC: /rootfs/proc
+      HOST_SYS: /rootfs/sys
+      HOST_ETC: /rootfs/etc
+    depends_on:
+      - prometheus
+
+  # ── Grafana ────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: pragya-grafana
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.13
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-pragya_admin}
+      GF_SERVER_ROOT_URL: http://localhost:3001
+      GF_INSTALL_PLUGINS: ""
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./telemetry/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./telemetry/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  # NOTE: Ollama runs natively on the Windows host (port 11434).
+  # The backend accesses it via host.docker.internal:11434 — no container needed.
+  # To install Ollama: https://ollama.ai/download
+  # After install, run: ollama pull phi3:mini && ollama pull nomic-embed-text
+
+  # ── ChromaDB (Vector Store) ────────────────────────────
+  chromadb:
+    image: chromadb/chroma:0.5.23
+    container_name: pragya-chromadb
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.15
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "false"
+    ports:
+      - "8001:8000"
+
+  # ── ML Engine (Predictor Worker) ───────────────────────
+  ml-engine:
+    build:
+      context: ./ml_engine
+      dockerfile: Dockerfile
+    container_name: pragya-ml-engine
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.16
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      POSTGRES_URL: postgresql://pragya:pragya_secret@postgres:5432/pragya
+      MODEL_PATH: /app/models
+      PREDICTION_INTERVAL: "30"
+    volumes:
+      - ./ml_engine/models:/app/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+
+  # ── Backend API (FastAPI) ──────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pragya-backend
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.17
+    environment:
+      POSTGRES_URL: postgresql://pragya:pragya_secret@postgres:5432/pragya
+      PROMETHEUS_URL: http://prometheus:9090
+      OLLAMA_URL: http://host.docker.internal:11434
+      CHROMADB_URL: http://chromadb:8000
+      OLLAMA_MODEL: llama3:latest
+      EMBEDDING_MODEL: nomic-embed-text
+      PYTHONPATH: /rag
+    volumes:
+      - ./rag:/rag:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ── Frontend (React NOC Dashboard) ────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pragya-frontend
+    restart: unless-stopped
+    networks:
+      pragya-net:
+        ipv4_address: 172.20.0.18
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend

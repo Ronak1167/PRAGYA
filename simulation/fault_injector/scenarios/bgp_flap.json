@@ -1,0 +1,58 @@
+{
+  "name": "bgp-route-flap",
+  "description": "Rapidly cycle the BGP session between CE-Branch2 and PE2, simulating route flapping with downstream reroute cascade.",
+  "baseline_seconds": 60,
+  "steps": [
+    {
+      "name": "bgp-session-down",
+      "severity": "high",
+      "fault": {
+        "node": "pe2",
+        "interface": "10.1.2.2",
+        "action": "bgp-shutdown",
+        "params": []
+      },
+      "hold_seconds": 30,
+      "recovery_seconds": 0,
+      "clear": {
+        "node": "pe2",
+        "interface": "10.1.2.2",
+        "action": "bgp-restore"
+      }
+    },
+    {
+      "name": "bgp-flap-second-cycle",
+      "severity": "high",
+      "fault": {
+        "node": "pe2",
+        "interface": "10.1.2.2",
+        "action": "bgp-shutdown",
+        "params": []
+      },
+      "hold_seconds": 45,
+      "recovery_seconds": 30,
+      "clear": {
+        "node": "pe2",
+        "interface": "10.1.2.2",
+        "action": "bgp-restore"
+      }
+    },
+    {
+      "name": "link-flap-precursor",
+      "severity": "medium",
+      "fault": {
+        "node": "pe2",
+        "interface": "eth2",
+        "action": "add-loss",
+        "params": [15]
+      },
+      "hold_seconds": 60,
+      "recovery_seconds": 30,
+      "clear": {
+        "node": "pe2",
+        "interface": "eth2",
+        "action": "clear"
+      }
+    }
+  ]
+}

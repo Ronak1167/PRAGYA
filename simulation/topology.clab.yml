@@ -1,0 +1,145 @@
+name: pragya-mpls-sdwan
+
+# ============================================================
+# PRAGYA Simulated Network Topology
+# Multi-site MPLS/SD-WAN with BGP/OSPF
+#
+# RUN FROM: simulation/ directory
+#   cd simulation && sudo clab deploy -t topology.clab.yml
+#
+# Topology:
+#   CE-Branch1 ─── PE1 ─── P1 (Core) ─── PE2 ─── CE-Branch2
+#                                          │
+#                                        CE-DC
+#
+# Roles:
+#   P1          = MPLS Core Provider router (OSPF area 0 backbone, LDP)
+#   PE1, PE2    = Provider Edge routers (BGP VPNv4, MPLS LDP)
+#   CE-Branch1  = Customer Edge, Branch Site 1 (BGP AS 65001)
+#   CE-Branch2  = Customer Edge, Branch Site 2 (BGP AS 65002)
+#   CE-DC       = Customer Edge, Datacenter    (BGP AS 65003)
+#   traffic-gen = iperf3/ping traffic source (attached to Branch1 LAN)
+#
+# IP Plan:
+#   Provider Backbone:
+#     PE1 ↔ P1 : 10.0.1.0/30  (PE1=.1, P1=.2)
+#     PE2 ↔ P1 : 10.0.2.0/30  (PE2=.1, P1=.2)
+#   Access Links (VRF):
+#     PE1 ↔ CE-B1 : 10.1.1.0/30  BRANCH-VPN
+#     PE2 ↔ CE-B2 : 10.1.2.0/30  BRANCH-VPN
+#     PE2 ↔ CE-DC : 10.1.3.0/30  DC-VPN
+#   Customer LANs:
+#     Branch1: 10.10.1.0/24   Branch2: 10.10.2.0/24   DC: 10.10.3.0/24
+#
+# PREREQUISITE (run on host before deploying):
+#   sudo modprobe mpls_router
+#   sudo modprobe mpls_iptunnel
+#   sudo sysctl -w net.mpls.platform_labels=100000
+# ============================================================
+
+topology:
+  defaults:
+    kind: linux
+
+  nodes:
+    # ── Provider Core ──────────────────────────────────────────────
+    p1:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      # privileged needed for MPLS sysctl inside container
+      extra-container-opts:
+        - "--privileged"
+      binds:
+        - configs/p1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/p1/daemons:/etc/frr/daemons:ro
+        - configs/p1/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+        - sysctl -w net.mpls.conf.eth2.input=1
+
+    # ── Provider Edge 1 ────────────────────────────────────────────
+    pe1:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      extra-container-opts:
+        - "--privileged"
+      binds:
+        - configs/pe1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/pe1/daemons:/etc/frr/daemons:ro
+        - configs/pe1/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+
+    # ── Provider Edge 2 ────────────────────────────────────────────
+    pe2:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      extra-container-opts:
+        - "--privileged"
+      binds:
+        - configs/pe2/frr.conf:/etc/frr/frr.conf:ro
+        - configs/pe2/daemons:/etc/frr/daemons:ro
+        - configs/pe2/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+        - sysctl -w net.mpls.platform_labels=100000
+        - sysctl -w net.mpls.conf.eth1.input=1
+
+    # ── Customer Edge - Branch 1 ───────────────────────────────────
+    ce-branch1:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      binds:
+        - configs/ce-branch1/frr.conf:/etc/frr/frr.conf:ro
+        - configs/ce-branch1/daemons:/etc/frr/daemons:ro
+        - configs/ce-branch1/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+
+    # ── Customer Edge - Branch 2 ───────────────────────────────────
+    ce-branch2:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      binds:
+        - configs/ce-branch2/frr.conf:/etc/frr/frr.conf:ro
+        - configs/ce-branch2/daemons:/etc/frr/daemons:ro
+        - configs/ce-branch2/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+
+    # ── Customer Edge - Datacenter ─────────────────────────────────
+    ce-dc:
+      kind: linux
+      image: frrouting/frr:v9.1.0
+      binds:
+        - configs/ce-dc/frr.conf:/etc/frr/frr.conf:ro
+        - configs/ce-dc/daemons:/etc/frr/daemons:ro
+        - configs/ce-dc/vtysh.conf:/etc/frr/vtysh.conf:ro
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+
+    # ── Traffic Generator ──────────────────────────────────────────
+    # nicolaka/netshoot: pre-built image with iperf3, tcpdump, iproute2,
+    # ping, curl, and 100+ network tools. No runtime apt-get needed.
+    # Pull once before air-gap: docker pull ghcr.io/nicolaka/netshoot:latest
+    traffic-gen:
+      kind: linux
+      image: ghcr.io/nicolaka/netshoot:latest
+      # Keep container alive for exec-based traffic injection
+      exec:
+        - sysctl -w net.ipv4.ip_forward=1
+
+  links:
+    # Provider backbone links (MPLS-enabled)
+    - endpoints: ["pe1:eth1", "p1:eth1"]
+    - endpoints: ["pe2:eth1", "p1:eth2"]
+    # Customer access links (VRF-terminated at PE)
+    - endpoints: ["ce-branch1:eth1", "pe1:eth2"]
+    - endpoints: ["ce-branch2:eth1", "pe2:eth2"]
+    - endpoints: ["ce-dc:eth1", "pe2:eth3"]
+    # Traffic generator LAN link (Branch1 LAN segment)
+    - endpoints: ["traffic-gen:eth1", "ce-branch1:eth2"]

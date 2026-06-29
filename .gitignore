@@ -1,0 +1,82 @@
+# ============================================================
+# PRAGYA – Air-Gapped Predictive NOC Copilot
+# .gitignore
+# ============================================================
+
+# ── Environment / Secrets ──────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.secret
+
+# ── Python ─────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+venv/
+.venv/
+env/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+*.sqlite3
+*.db
+
+# ── Node / Frontend ────────────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# ── ML Models & Large Data Files ──────────────────────────
+*.pkl
+*.joblib
+*.h5
+*.onnx
+*.bin
+*.safetensors
+ml_engine/models/trained/
+ml_engine/data/raw/
+rag/embeddings/
+
+# ── Docker ─────────────────────────────────────────────────
+# (Keep docker-compose.yml, ignore volumes & override)
+docker-compose.override.yml
+postgres_data/
+prometheus_data/
+grafana_data/
+
+# ── OS & Editor ────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ── PowerPoint Temp/Backup Files ──────────────────────────
+PRAGYA_Hackathon_Presentation_Temp.pptx
+~$*.pptx
+
+# ── Extracted / Generated Assets ──────────────────────────
+extracted_images/
+pragya_dashboard.png
+pragya_copilot.png
+
+# ── Test Coverage ──────────────────────────────────────────
+htmlcov/
+.coverage
+coverage.xml

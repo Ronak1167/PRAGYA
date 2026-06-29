@@ -1,0 +1,48 @@
+{
+  "name": "mpls-underlay-failure",
+  "description": "Simulate intermittent MPLS underlay failure via packet corruption and loss on the P1-PE2 backbone link, causing tunnel degradation.",
+  "baseline_seconds": 90,
+  "steps": [
+    {
+      "name": "early-corruption-precursor",
+      "severity": "low",
+      "fault": {
+        "node": "p1",
+        "interface": "eth2",
+        "action": "add-corrupt",
+        "params": [1]
+      },
+      "hold_seconds": 60,
+      "recovery_seconds": 0
+    },
+    {
+      "name": "packet-loss-escalation",
+      "severity": "medium",
+      "fault": {
+        "node": "p1",
+        "interface": "eth2",
+        "action": "add-loss",
+        "params": [5]
+      },
+      "hold_seconds": 90,
+      "recovery_seconds": 0
+    },
+    {
+      "name": "full-underlay-failure",
+      "severity": "critical",
+      "fault": {
+        "node": "p1",
+        "interface": "eth2",
+        "action": "interface-down",
+        "params": []
+      },
+      "hold_seconds": 60,
+      "recovery_seconds": 60,
+      "clear": {
+        "node": "p1",
+        "interface": "eth2",
+        "action": "interface-up"
+      }
+    }
+  ]
+}

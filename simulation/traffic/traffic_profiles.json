@@ -1,0 +1,215 @@
+{
+  "_comment": "PRAGYA Traffic Profiles — defines iperf3 flow parameters for each WAN simulation mode",
+  "_network": {
+    "ce_branch1_lan_gw": "10.10.1.1",
+    "ce_branch2_loopback": "10.10.2.1",
+    "ce_dc_loopback": "10.10.3.1",
+    "traffic_gen_ip": "10.10.1.100"
+  },
+
+  "normal": {
+    "_description": "Steady-state enterprise WAN: ERP database traffic + VoIP + file replication",
+    "servers": [
+      { "node": "ce-dc",      "port": 5201 },
+      { "node": "ce-branch2", "port": 5201 }
+    ],
+    "flows": [
+      {
+        "name": "erp_branch1_dc_tcp",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "50M",
+        "duration": 0,
+        "log_file": "/tmp/flow_erp_b1_dc.log"
+      },
+      {
+        "name": "voip_branch1_branch2_udp",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-branch2",
+        "dst_ip": "10.10.2.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "2M",
+        "duration": 0,
+        "log_file": "/tmp/flow_voip_b1_b2.log"
+      }
+    ],
+    "ping_probes": [
+      { "src_node": "ce-branch1", "dst_ip": "10.10.3.1",  "label": "b1_to_dc",      "interval_s": 1.0 },
+      { "src_node": "ce-branch1", "dst_ip": "10.10.2.1",  "label": "b1_to_b2",      "interval_s": 1.0 },
+      { "src_node": "ce-branch2", "dst_ip": "10.10.3.1",  "label": "b2_to_dc",      "interval_s": 1.0 },
+      { "src_node": "ce-dc",      "dst_ip": "10.10.1.1",  "label": "dc_to_b1",      "interval_s": 1.0 },
+      { "src_node": "ce-branch1", "dst_ip": "10.255.0.1", "label": "b1_to_pe1_lo",  "interval_s": 5.0 }
+    ]
+  },
+
+  "burst": {
+    "_description": "High-load burst: simulates month-end backup jobs and software pushes",
+    "servers": [
+      { "node": "ce-dc",      "port": 5201 },
+      { "node": "ce-branch2", "port": 5201 }
+    ],
+    "flows": [
+      {
+        "name": "backup_branch1_dc_tcp_high",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "200M",
+        "duration": 0,
+        "log_file": "/tmp/flow_backup_b1_dc.log"
+      },
+      {
+        "name": "software_push_branch2_dc_tcp",
+        "src_node": "ce-branch2",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "150M",
+        "duration": 0,
+        "log_file": "/tmp/flow_swpush_b2_dc.log"
+      },
+      {
+        "name": "voip_b1_b2_during_burst_udp",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-branch2",
+        "dst_ip": "10.10.2.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "2M",
+        "duration": 0,
+        "log_file": "/tmp/flow_voip_burst.log"
+      }
+    ],
+    "ping_probes": [
+      { "src_node": "ce-branch1", "dst_ip": "10.10.3.1", "label": "b1_to_dc",  "interval_s": 0.5 },
+      { "src_node": "ce-branch2", "dst_ip": "10.10.3.1", "label": "b2_to_dc",  "interval_s": 0.5 },
+      { "src_node": "ce-branch1", "dst_ip": "10.10.2.1", "label": "b1_to_b2",  "interval_s": 0.5 }
+    ]
+  },
+
+  "voip": {
+    "_description": "VoIP-heavy scenario: multiple concurrent UDP voice streams (latency-sensitive)",
+    "servers": [
+      { "node": "ce-dc",      "port": 5201 },
+      { "node": "ce-branch2", "port": 5201 }
+    ],
+    "flows": [
+      {
+        "name": "voip_stream_1_b1_b2",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-branch2",
+        "dst_ip": "10.10.2.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "1M",
+        "duration": 0,
+        "log_file": "/tmp/flow_voip1.log"
+      },
+      {
+        "name": "voip_stream_2_b1_dc",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "1M",
+        "duration": 0,
+        "log_file": "/tmp/flow_voip2.log"
+      },
+      {
+        "name": "voip_stream_3_b2_dc",
+        "src_node": "ce-branch2",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "1M",
+        "duration": 0,
+        "log_file": "/tmp/flow_voip3.log"
+      },
+      {
+        "name": "erp_background_tcp",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "10M",
+        "duration": 0,
+        "log_file": "/tmp/flow_erp_bg.log"
+      }
+    ],
+    "ping_probes": [
+      { "src_node": "ce-branch1", "dst_ip": "10.10.2.1", "label": "b1_to_b2_voip", "interval_s": 0.2 },
+      { "src_node": "ce-branch1", "dst_ip": "10.10.3.1", "label": "b1_to_dc_voip", "interval_s": 0.2 },
+      { "src_node": "ce-branch2", "dst_ip": "10.10.3.1", "label": "b2_to_dc_voip", "interval_s": 0.2 }
+    ]
+  },
+
+  "degraded": {
+    "_description": "Post-fault degraded state: reduced bandwidth, simulates recovery phase",
+    "servers": [
+      { "node": "ce-dc",      "port": 5201 },
+      { "node": "ce-branch2", "port": 5201 }
+    ],
+    "flows": [
+      {
+        "name": "degraded_erp_tcp_low",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "5M",
+        "duration": 0,
+        "log_file": "/tmp/flow_degraded_erp.log"
+      },
+      {
+        "name": "degraded_voip_udp",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-branch2",
+        "dst_ip": "10.10.2.1",
+        "port": 5201,
+        "protocol": "udp",
+        "bandwidth": "512K",
+        "duration": 0,
+        "log_file": "/tmp/flow_degraded_voip.log"
+      }
+    ],
+    "ping_probes": [
+      { "src_node": "ce-branch1", "dst_ip": "10.10.3.1", "label": "degraded_b1_dc", "interval_s": 1.0 },
+      { "src_node": "ce-branch1", "dst_ip": "10.10.2.1", "label": "degraded_b1_b2", "interval_s": 1.0 }
+    ]
+  },
+
+  "idle": {
+    "_description": "Idle/keepalive: minimal traffic, simulates overnight or low-usage periods",
+    "servers": [
+      { "node": "ce-dc", "port": 5201 }
+    ],
+    "flows": [
+      {
+        "name": "keepalive_tcp_trickle",
+        "src_node": "ce-branch1",
+        "dst_node": "ce-dc",
+        "dst_ip": "10.10.3.1",
+        "port": 5201,
+        "protocol": "tcp",
+        "bandwidth": "100K",
+        "duration": 0,
+        "log_file": "/tmp/flow_keepalive.log"
+      }
+    ],
+    "ping_probes": [
+      { "src_node": "ce-branch1", "dst_ip": "10.10.3.1", "label": "idle_b1_dc", "interval_s": 5.0 },
+      { "src_node": "ce-branch1", "dst_ip": "10.10.2.1", "label": "idle_b1_b2", "interval_s": 5.0 }
+    ]
+  }
+}

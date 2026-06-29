@@ -1,0 +1,36 @@
+{
+  "name": "policy-drift",
+  "description": "Simulate QoS policy misconfiguration by artificially throttling bandwidth on PE2-CE-DC link, causing latency SLA violation for datacenter-bound traffic.",
+  "baseline_seconds": 60,
+  "steps": [
+    {
+      "name": "bandwidth-throttle-onset",
+      "severity": "medium",
+      "fault": {
+        "node": "pe2",
+        "interface": "eth3",
+        "action": "add-limit",
+        "params": [500]
+      },
+      "hold_seconds": 120,
+      "recovery_seconds": 0
+    },
+    {
+      "name": "severe-bandwidth-restriction",
+      "severity": "high",
+      "fault": {
+        "node": "pe2",
+        "interface": "eth3",
+        "action": "add-limit",
+        "params": [100]
+      },
+      "hold_seconds": 180,
+      "recovery_seconds": 60,
+      "clear": {
+        "node": "pe2",
+        "interface": "eth3",
+        "action": "clear"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "progressive-congestion",
+  "description": "Gradually increase link delay on PE1-P1 backbone link, simulating congestion buildup leading to MPLS degradation.",
+  "baseline_seconds": 90,
+  "steps": [
+    {
+      "name": "mild-congestion-start",
+      "severity": "low",
+      "fault": {
+        "node": "pe1",
+        "interface": "eth1",
+        "action": "add-delay",
+        "params": [30, 5]
+      },
+      "hold_seconds": 60,
+      "recovery_seconds": 0
+    },
+    {
+      "name": "moderate-congestion",
+      "severity": "medium",
+      "fault": {
+        "node": "pe1",
+        "interface": "eth1",
+        "action": "add-delay",
+        "params": [80, 15]
+      },
+      "hold_seconds": 90,
+      "recovery_seconds": 0
+    },
+    {
+      "name": "severe-congestion-with-loss",
+      "severity": "high",
+      "fault": {
+        "node": "pe1",
+        "interface": "eth1",
+        "action": "add-loss",
+        "params": [8]
+      },
+      "hold_seconds": 120,
+      "recovery_seconds": 45,
+      "clear": {
+        "node": "pe1",
+        "interface": "eth1",
+        "action": "clear"
+      }
+    }
+  ]
+}

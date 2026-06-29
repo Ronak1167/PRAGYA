@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PRAGYA UI Editor — Visual Component Refactoring Environment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #060b19;
+    --surface: #0f172a;
+    --panel: #111827;
+    --card: #1e293b;
+    --border: #334155;
+    --border2: #1e293b;
+    --blue: #2563eb;
+    --blue-dim: rgba(37,99,235,0.15);
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --accent: #6366f1;
+    --editor-w: 320px;
+    --tree-w: 280px;
+    --header-h: 52px;
+    --diff-h: 200px;
+  }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: 'Inter', sans-serif; color: var(--text); font-size: 13px; }
+
+  #toolbar {
+    height: var(--header-h);
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; padding: 0 14px;
+    position: relative; z-index: 100; user-select: none; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-icon { width: 30px; height: 30px; border-radius: 9px; background: var(--blue-dim); border: 1px solid rgba(37,99,235,.4); display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .brand-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: -.3px; }
+  .brand-sub { font-size: 9px; color: var(--blue); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .toolbar-sep { width: 1px; height: 24px; background: var(--border); margin: 0 2px; }
+  .toolbar-badge { display: flex; align-items: center; gap: 5px; background: rgba(99,102,241,.12); border: 1px solid rgba(99,102,241,.3); color: #a5b4fc; border-radius: 8px; padding: 3px 9px; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .toolbar-badge .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.8s infinite; }
+  .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 7px; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; transition: all .15s; }
+  .btn-ghost { background: transparent; color: var(--muted); padding: 4px 9px; border: 1px solid var(--border); }
+  .btn-ghost:hover { background: rgba(255,255,255,.05); color: var(--text); border-color: #475569; }
+  .btn-primary { background: var(--blue); color: white; padding: 5px 12px; border: 1px solid rgba(37,99,235,.4); box-shadow: 0 2px 8px rgba(37,99,235,.3); }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-danger { background: rgba(239,68,68,.1); color: var(--red); padding: 4px 9px; border: 1px solid rgba(239,68,68,.25); }
+  .btn-danger:hover { background: rgba(239,68,68,.2); }
+  .btn-success { background: rgba(16,185,129,.1); color: var(--green); padding: 4px 9px; border: 1px solid rgba(16,185,129,.25); }
+  .btn-success:hover { background: rgba(16,185,129,.2); }
+  .btn-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: transparent; border: 1px solid var(--border); color: var(--dim); cursor: pointer; transition: all .15s; font-size: 12px; }
+  .btn-icon:hover { background: rgba(255,255,255,.06); color: var(--text); }
+
+  #workspace {
+    display: grid;
+    grid-template-columns: var(--tree-w) 1fr var(--editor-w);
+    grid-template-rows: 1fr var(--diff-h);
+    height: calc(100vh - var(--header-h));
+  }
+
+  #tree-panel { grid-row: 1 / 3; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .panel-header { padding: 9px 12px 7px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .panel-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  .panel-actions { display: flex; gap: 4px; }
+  .search-wrap { position: relative; flex-shrink: 0; padding: 7px 9px; }
+  .search-icon { position: absolute; left: 17px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 10px; pointer-events: none; }
+  #tree-search { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px 5px 26px; color: var(--text); font-size: 11px; outline: none; width: 100%; transition: border-color .15s; }
+  #tree-search:focus { border-color: var(--blue); }
+  #tree-container { flex: 1; overflow-y: auto; padding: 2px 5px 10px; }
+
+  .tree-node { margin: 1px 0; }
+  .tree-row { display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 6px; cursor: pointer; transition: background .12s; border: 1px solid transparent; user-select: none; }
+  .tree-row:hover { background: rgba(255,255,255,.04); }
+  .tree-row.selected { background: var(--blue-dim); border-color: rgba(37,99,235,.35); }
+  .tree-row.drag-over { border-color: var(--blue); background: rgba(37,99,235,.1); }
+  .tree-toggle { width: 13px; height: 13px; display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 8px; flex-shrink: 0; cursor: pointer; transition: transform .15s; }
+  .tree-toggle.open { transform: rotate(90deg); }
+  .tree-icon { font-size: 10px; flex-shrink: 0; }
+  .tree-label { font-size: 10px; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree-type-tag { font-size: 7px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: rgba(100,116,139,.12); color: var(--dim); border: 1px solid var(--border2); flex-shrink: 0; font-family: 'JetBrains Mono', monospace; }
+  .tree-children { padding-left: 14px; }
+  .tree-node-actions { display: none; gap: 2px; flex-shrink: 0; }
+  .tree-row:hover .tree-node-actions { display: flex; }
+  .tree-node-btn { width: 15px; height: 15px; border-radius: 3px; background: transparent; border: none; color: var(--dim); cursor: pointer; font-size: 8px; display: flex; align-items: center; justify-content: center; transition: all .12s; }
+  .tree-node-btn:hover { background: rgba(239,68,68,.15); color: var(--red); }
+
+  #preview-panel { background: #060b19; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  #preview-toolbar { height: 38px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; padding: 0 10px; flex-shrink: 0; }
+  #preview-toolbar .tab { padding: 3px 10px; border-radius: 5px; font-size: 9px; font-weight: 600; cursor: pointer; transition: all .15s; color: var(--dim); border: 1px solid transparent; }
+  #preview-toolbar .tab.active { background: var(--blue-dim); color: var(--blue); border-color: rgba(37,99,235,.3); }
+  #preview-toolbar .tab:not(.active):hover { color: var(--text); }
+  .preview-label { font-size: 10px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  #preview-frame-wrap { flex: 1; overflow: hidden; position: relative; }
+  #overlay-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+
+  #diff-panel { grid-column: 2; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .diff-header { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  #diff-output { flex: 1; overflow-y: auto; padding: 8px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.7; background: #030710; }
+  .diff-add { color: #4ade80; background: rgba(74,222,128,.06); padding: 0 2px; border-radius: 2px; }
+  .diff-remove { color: #f87171; background: rgba(248,113,113,.06); padding: 0 2px; border-radius: 2px; text-decoration: line-through; }
+  .diff-context { color: #475569; }
+  .diff-file { color: #93c5fd; font-weight: 600; margin-top: 4px; }
+  .diff-empty { color: var(--dim); font-style: italic; font-size: 11px; }
+
+  #editor-panel { grid-row: 1 / 3; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .editor-tabs { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .editor-tab { flex: 1; text-align: center; padding: 8px 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; color: var(--dim); border-bottom: 2px solid transparent; transition: all .15s; }
+  .editor-tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .editor-tab:hover:not(.active) { color: var(--text); }
+  #editor-content { flex: 1; overflow-y: auto; padding: 10px; }
+
+  .prop-section { margin-bottom: 14px; }
+  .prop-section-title { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); margin-bottom: 7px; display: flex; align-items: center; gap: 5px; }
+  .prop-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border2); }
+  .prop-row { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 7px; }
+  .prop-label { font-size: 9px; color: var(--muted); width: 62px; flex-shrink: 0; padding-top: 5px; font-weight: 500; }
+  .prop-input { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; color: var(--text); font-size: 10px; outline: none; font-family: 'JetBrains Mono', monospace; transition: border-color .15s; }
+  .prop-input:focus { border-color: var(--blue); }
+  .prop-input.textarea { min-height: 56px; resize: vertical; line-height: 1.5; }
+  .prop-select { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; color: var(--text); font-size: 10px; outline: none; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .style-item label { font-size: 8px; color: var(--dim); display: block; margin-bottom: 2px; font-weight: 600; letter-spacing: .05em; }
+  .style-item input { width: 100%; background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; color: var(--text); font-size: 9px; outline: none; font-family: 'JetBrains Mono', monospace; transition: border-color .15s; }
+  .style-item input:focus { border-color: var(--blue); }
+  .color-row { display: flex; gap: 4px; align-items: center; }
+  .color-swatch { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
+  .events-list { display: flex; flex-direction: column; gap: 5px; }
+  .event-row { display: flex; align-items: center; gap: 5px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; }
+  .event-name { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #93c5fd; flex-shrink: 0; }
+  .event-handler { flex: 1; font-size: 9px; color: var(--muted); font-family: 'JetBrains Mono', monospace; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .no-selection { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--dim); text-align: center; padding: 20px; }
+  .no-selection .icon { font-size: 28px; margin-bottom: 10px; opacity: .4; }
+  .no-selection h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .no-selection p { font-size: 10px; line-height: 1.5; }
+
+  #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #modal-overlay.show { opacity: 1; pointer-events: all; }
+  #modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; width: 400px; max-width: 90vw; transform: scale(.95); transition: transform .2s; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  #modal-overlay.show #modal { transform: scale(1); }
+  #modal h3 { font-family: 'Outfit', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  #modal p { font-size: 10px; color: var(--dim); margin-bottom: 14px; }
+  .replace-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 14px; }
+  .replace-opt { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 6px; text-align: center; cursor: pointer; transition: all .15s; }
+  .replace-opt:hover { border-color: var(--blue); background: var(--blue-dim); }
+  .replace-opt.selected { border-color: var(--blue); background: var(--blue-dim); }
+  .replace-opt .icon { font-size: 16px; margin-bottom: 3px; }
+  .replace-opt .label { font-size: 9px; font-weight: 600; color: var(--muted); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 7px; }
+
+  #toast { position: fixed; bottom: 16px; right: 16px; z-index: 300; display: flex; flex-direction: column; gap: 6px; }
+  .toast-item { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 7px; animation: slideIn .25s ease; box-shadow: 0 4px 20px rgba(0,0,0,.4); }
+  .toast-item.success { border-color: rgba(16,185,129,.4); color: var(--green); }
+  .toast-item.error { border-color: rgba(239,68,68,.4); color: var(--red); }
+  .toast-item.info { border-color: rgba(37,99,235,.4); color: #93c5fd; }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  @keyframes slideIn { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  .color-palette { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .palette-swatch { width: 16px; height: 16px; border-radius: 3px; cursor: pointer; border: 1px solid rgba(255,255,255,.1); transition: transform .1s; }
+  .palette-swatch:hover { transform: scale(1.3); }
+
+  #statusbar { position: fixed; bottom: 0; left: var(--tree-w); right: var(--editor-w); height: 18px; background: var(--panel); border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 9px; color: var(--dim); font-family: 'JetBrains Mono', monospace; z-index: 10; }
+  .status-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <div class="brand">
+    <div class="brand-icon">🔭</div>
+    <div>
+      <div class="brand-name">PRAGYA</div>
+      <div class="brand-sub">UI Editor</div>
+    </div>
+  </div>
+  <div class="toolbar-sep"></div>
+  <div class="toolbar-badge"><div class="dot"></div>Visual Refactoring Mode</div>
+  <div class="toolbar-sep"></div>
+  <button class="btn btn-ghost" onclick="undoChange()">↩ Undo</button>
+  <button class="btn btn-ghost" onclick="redoChange()">↪ Redo</button>
+  <button class="btn btn-ghost" onclick="toggleDiff()">⊞ Diff</button>
+  <div class="spacer"></div>
+  <span style="font-size:9px;color:var(--dim);font-family:'JetBrains Mono';">Changes: <span id="change-count" style="color:var(--amber)">0</span></span>
+  <div class="toolbar-sep"></div>
+  <button class="btn btn-ghost" onclick="resetAll()">⟳ Reset</button>
+  <button class="btn btn-success" onclick="exportCode()">⤓ Export Updated UI</button>
+  <button class="btn btn-primary" onclick="showHelp()">? Help</button>
+</div>
+
+<div id="workspace">
+
+  <div id="tree-panel">
+    <div class="panel-header">
+      <span class="panel-title">🌳 Component Tree</span>
+      <div class="panel-actions">
+        <button class="btn-icon" title="Collapse All" onclick="collapseAll()">⊟</button>
+        <button class="btn-icon" title="Expand All" onclick="expandAll()">⊞</button>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="tree-search" type="text" placeholder="Search components..." oninput="filterTree(this.value)"/>
+    </div>
+    <div id="tree-container"></div>
+  </div>
+
+  <div id="preview-panel">
+    <div id="preview-toolbar">
+      <div class="preview-label">Live Preview</div>
+      <div style="flex:1"></div>
+      <div class="tab active" onclick="switchPreview('visual')">Visual</div>
+      <div class="tab" onclick="switchPreview('html')">HTML Source</div>
+      <div class="tab" onclick="switchPreview('tree')">Tree Map</div>
+      <div style="flex:1"></div>
+    </div>
+    <div id="preview-frame-wrap">
+      <div id="preview-visual" style="height:100%;overflow-y:auto;position:relative;">
+        <div id="ui-preview-root" style="height:100%;overflow-y:auto;padding-bottom:20px;"></div>
+        <canvas id="overlay-canvas"></canvas>
+      </div>
+      <div id="preview-html" style="display:none;height:100%;overflow:auto;padding:14px;background:#030710;">
+        <pre id="html-output" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#e2e8f0;line-height:1.6;white-space:pre-wrap;"></pre>
+      </div>
+      <div id="preview-treemap" style="display:none;height:100%;overflow:auto;padding:14px;">
+        <div id="treemap-output"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="diff-panel">
+    <div class="diff-header">
+      <span class="panel-title">⊞ Code Diff</span>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" style="font-size:9px;padding:2px 7px;" onclick="clearDiff()">Clear</button>
+      <button class="btn btn-ghost" style="font-size:9px;padding:2px 7px;" onclick="copyDiff()">Copy</button>
+    </div>
+    <div id="diff-output">
+      <div class="diff-empty">No changes yet. Select a component and edit its properties to see diffs here.</div>
+    </div>
+  </div>
+
+  <div id="editor-panel">
+    <div class="panel-header" style="padding-bottom:0;border-bottom:none;">
+      <span class="panel-title">✏️ Properties</span>
+    </div>
+    <div class="editor-tabs">
+      <div class="editor-tab active" onclick="switchTab('info')" data-tab="info">Info</div>
+      <div class="editor-tab" onclick="switchTab('styles')" data-tab="styles">Styles</div>
+      <div class="editor-tab" onclick="switchTab('events')" data-tab="events">Events</div>
+      <div class="editor-tab" onclick="switchTab('code')" data-tab="code">Code</div>
+    </div>
+    <div id="editor-content">
+      <div class="no-selection">
+        <div class="icon">📐</div>
+        <h3>No Component Selected</h3>
+        <p>Click any node in the component tree, or click an element in the live preview to inspect and edit it.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="statusbar">
+  <div class="status-dot"></div>
+  <span>PRAGYA UI Editor v1.0</span>
+  <span style="margin-left:6px;color:#475569;">|</span>
+  <span id="status-msg">Ready — select a component to begin editing</span>
+  <span style="flex:1"></span>
+  <span id="selected-path" style="color:#475569;"></span>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Replace Component</h3>
+    <p>Choose what to replace the selected component with:</p>
+    <div class="replace-grid" id="replace-grid"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmReplace()">Replace</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// PRAGYA COMPONENT TREE — Parsed from all 9 source files
+// ══════════════════════════════════════════════════════════════
+
+const COMPONENT_TREE = {
+  id: 'root', name: 'App', type: 'component', icon: '⚛',
+  file: 'src/App.tsx',
+  description: 'Root application. Sets up BrowserRouter, global layout shell with Header + Sidebar + main routes.',
+  props: {}, styles: { height:'100vh', width:'100vw', display:'flex', flexDirection:'column', background:'#0F172A', color:'#F8FAFC', overflow:'hidden', fontFamily:'Inter, sans-serif' },
+  text: '', events: [],
+  children: [
+    {
+      id: 'header', name: 'Header', type: 'component', icon: '🔝',
+      file: 'src/components/layout/Header.tsx',
+      description: 'Fixed 64px header. Brand logo, search bar, environment badges (Air-Gapped, No Internet), backend health dot, live clock, notification bell, moon button, user avatar.',
+      props: {}, styles: { height:'64px', background:'#111827', borderBottom:'1px solid #334155', padding:'0 24px', display:'flex', alignItems:'center', justifyContent:'space-between', zIndex:'30', flexShrink:'0' },
+      text: '', events: [],
+      children: [
+        { id:'hdr-brand', name:'BrandLogo', type:'div', icon:'🏷', file:'src/components/layout/Header.tsx', description:'PRAGYA brand icon with animated blue ping ring and title/subtitle stack.', props:{}, styles:{display:'flex',alignItems:'center',gap:'12px'}, text:'', events:[], children:[
+          { id:'hdr-icon', name:'NetworkIcon', type:'div', icon:'🔷', file:'src/components/layout/Header.tsx', description:'Network icon inside a blue-tinted rounded box with animating ping overlay ring.', props:{}, styles:{width:'36px',height:'36px',background:'rgba(37,99,235,0.2)',border:'1px solid rgba(37,99,235,0.5)',borderRadius:'12px',display:'flex',alignItems:'center',justifyContent:'center',color:'#2563EB'}, text:'⊕', events:[], children:[] },
+          { id:'hdr-text', name:'BrandText', type:'div', icon:'📝', file:'src/components/layout/Header.tsx', description:'Brand name h1 + subtitle p stacked.', props:{}, styles:{}, text:'', events:[], children:[
+            { id:'hdr-h1', name:'h1', type:'h1', icon:'H1', file:'src/components/layout/Header.tsx', description:'Primary brand heading — PRAGYA', props:{}, styles:{fontSize:'18px',fontWeight:'700',color:'#F8FAFC',fontFamily:'Outfit, sans-serif',letterSpacing:'-0.3px'}, text:'PRAGYA', events:[], children:[] },
+            { id:'hdr-sub', name:'p', type:'p', icon:'p', file:'src/components/layout/Header.tsx', description:'Subtitle: Air-Gapped NOC Copilot', props:{}, styles:{fontSize:'9px',color:'#2563EB',fontWeight:'700',textTransform:'uppercase',letterSpacing:'0.12em',marginTop:'3px'}, text:'Air-Gapped NOC Copilot', events:[], children:[] }
+          ]}
+        ]},
+        { id:'hdr-center', name:'CenterControls', type:'div', icon:'⚙', file:'src/components/layout/Header.tsx', description:'Search bar + Air-Gapped badge + No-Internet badge.', props:{}, styles:{display:'flex',alignItems:'center',gap:'16px'}, text:'', events:[], children:[
+          { id:'hdr-search', name:'SearchInput', type:'input', icon:'🔍', file:'src/components/layout/Header.tsx', description:'Search field for nodes, metrics, runbooks. Hidden on small screens.', props:{type:'text',placeholder:'Search network nodes, metrics, runbooks...'}, styles:{width:'256px',background:'#1E293B',border:'1px solid #334155',borderRadius:'8px',padding:'6px 16px 6px 36px',fontSize:'12px',color:'#F8FAFC',paddingLeft:'36px'}, text:'', events:['onChange'], children:[] },
+          { id:'hdr-badge-air', name:'AirGappedBadge', type:'div', icon:'🛡', file:'src/components/layout/Header.tsx', description:'Green status badge: AIR-GAPPED ENVIRONMENT with ShieldCheck icon.', props:{}, styles:{background:'rgba(16,185,129,0.15)',border:'1px solid rgba(16,185,129,0.3)',color:'#10B981',borderRadius:'8px',padding:'4px 10px',fontSize:'10px',fontWeight:'700',letterSpacing:'0.08em'}, text:'🛡 AIR-GAPPED ENVIRONMENT', events:[], children:[] },
+          { id:'hdr-badge-wifi', name:'NoInternetBadge', type:'div', icon:'📡', file:'src/components/layout/Header.tsx', description:'Muted badge: WifiOff icon + No Internet Connection label.', props:{}, styles:{background:'rgba(30,41,59,0.4)',border:'1px solid rgba(51,65,85,0.4)',color:'#94A3B8',borderRadius:'8px',padding:'4px 10px',fontSize:'10px'}, text:'⊘ No Internet Connection', events:[], children:[] }
+        ]},
+        { id:'hdr-right', name:'RightControls', type:'div', icon:'🕐', file:'src/components/layout/Header.tsx', description:'Model badge, backend health dot, live clock, notification bell, moon toggle, user avatar.', props:{}, styles:{display:'flex',alignItems:'center',gap:'16px'}, text:'', events:[], children:[
+          { id:'hdr-model', name:'ModelBadge', type:'div', icon:'🤖', file:'src/components/layout/Header.tsx', description:'Shows active LLM: Phi-3 Mini (Local).', props:{}, styles:{background:'rgba(30,41,59,0.4)',border:'1px solid rgba(51,65,85,0.4)',borderRadius:'8px',padding:'4px 10px',fontSize:'10px'}, text:'Model: Phi-3 Mini (Local)', events:[], children:[] },
+          { id:'hdr-health', name:'BackendHealthDot', type:'div', icon:'💚', file:'src/components/layout/Header.tsx', description:'Coloured status dot + "Backend" label. Checks /api/health every 30s. online=green, degraded=amber, offline=red.', props:{}, styles:{display:'flex',alignItems:'center',gap:'6px',background:'rgba(30,41,59,0.4)',border:'1px solid rgba(51,65,85,0.4)',borderRadius:'8px',padding:'4px 10px'}, text:'● Backend', events:[], children:[] },
+          { id:'hdr-clock', name:'LiveClock', type:'div', icon:'⏰', file:'src/components/layout/Header.tsx', description:'Monospace live clock updated every 1s via setInterval. Shows time + date in en-IN locale.', props:{}, styles:{fontFamily:'JetBrains Mono, monospace',textAlign:'right',borderLeft:'1px solid #334155',paddingLeft:'16px'}, text:'10:24:33 AM\n29 Jun 2026', events:[], children:[] },
+          { id:'hdr-bell', name:'BellButton', type:'button', icon:'🔔', file:'src/components/layout/Header.tsx', description:'Notification bell button. Red pulse dot in top-right corner signals active alerts.', props:{}, styles:{padding:'6px',borderRadius:'8px',background:'transparent',border:'none',color:'#94A3B8',cursor:'pointer',position:'relative'}, text:'🔔', events:['onClick'], children:[] },
+          { id:'hdr-moon', name:'MoonButton', type:'button', icon:'🌙', file:'src/components/layout/Header.tsx', description:'Moon icon button (theme toggle placeholder).', props:{}, styles:{padding:'6px',borderRadius:'8px',background:'transparent',border:'none',color:'#94A3B8',cursor:'pointer'}, text:'🌙', events:['onClick'], children:[] },
+          { id:'hdr-avatar', name:'UserAvatar', type:'div', icon:'👤', file:'src/components/layout/Header.tsx', description:'User avatar circle showing initials "P".', props:{}, styles:{width:'32px',height:'32px',borderRadius:'50%',background:'#1E293B',border:'1px solid #334155',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:'700',fontSize:'12px'}, text:'P', events:[], children:[] }
+        ]}
+      ]
+    },
+    {
+      id: 'body-row', name: 'BodyRow', type: 'div', icon: '📐',
+      file: 'src/App.tsx',
+      description: 'Flex row containing Sidebar (280px fixed) and the main workspace area (flex-1).',
+      props: {}, styles: { display:'flex', flex:'1', minHeight:'0', overflow:'hidden' },
+      text: '', events: [],
+      children: [
+        {
+          id: 'sidebar', name: 'Sidebar', type: 'component', icon: '◧',
+          file: 'src/components/layout/Sidebar.tsx',
+          description: 'Left sidebar 280px. Top: Navigation links (Dashboard, Network, Telemetry, Predictions, AI Copilot, Runbooks, Analytics, Settings). Bottom: System Status widget + Data Retention progress bar.',
+          props: {}, styles: { width:'280px', flexShrink:'0', background:'#111827', borderRight:'1px solid #334155', display:'flex', flexDirection:'column', justifyContent:'space-between', padding:'16px', zIndex:'20' },
+          text: '', events: [],
+          children: [
+            { id:'sb-nav', name:'Navigation', type:'nav', icon:'🗺', file:'src/components/layout/Sidebar.tsx', description:'Primary nav: Dashboard (active/blue), Network, Telemetry, Predictions (badge:2), AI Copilot, Runbooks, Analytics, Settings.', props:{}, styles:{display:'flex',flexDirection:'column',gap:'4px'}, text:'', events:[], children:[
+              { id:'nav-dash', name:'NavItem.Dashboard', type:'a', icon:'📊', file:'src/components/layout/Sidebar.tsx', description:'Dashboard link — active state with blue tint.', props:{href:'#'}, styles:{display:'flex',alignItems:'center',gap:'12px',padding:'8px 12px',borderRadius:'8px',background:'rgba(37,99,235,0.15)',border:'1px solid rgba(37,99,235,0.3)',color:'#2563EB',fontSize:'12px',fontWeight:'600'}, text:'📊 Dashboard', events:['onClick'], children:[] },
+              { id:'nav-net', name:'NavItem.Network', type:'a', icon:'🌐', file:'src/components/layout/Sidebar.tsx', description:'Network link — inactive state.', props:{href:'#'}, styles:{display:'flex',alignItems:'center',gap:'12px',padding:'8px 12px',borderRadius:'8px',color:'#94A3B8',fontSize:'12px',fontWeight:'600',border:'1px solid transparent'}, text:'🌐 Network', events:['onClick'], children:[] },
+              { id:'nav-tel', name:'NavItem.Telemetry', type:'a', icon:'📈', file:'src/components/layout/Sidebar.tsx', description:'Telemetry link.', props:{href:'#'}, styles:{display:'flex',alignItems:'center',gap:'12px',padding:'8px 12px',borderRadius:'8px',color:'#94A3B8',fontSize:'12px',fontWeight:'600',border:'1px solid transparent'}, text:'📈 Telemetry', events:['onClick'], children:[] },
+              { id:'nav-pred', name:'NavItem.Predictions', type:'a', icon:'⚠', file:'src/components/layout/Sidebar.tsx', description:'Predictions link with red badge "2".', props:{href:'#'}, styles:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',padding:'8px 12px',borderRadius:'8px',color:'#94A3B8',fontSize:'12px',fontWeight:'600',border:'1px solid transparent'}, text:'⚠ Predictions', events:['onClick'], children:[] },
+              { id:'nav-ai', name:'NavItem.AICopilot', type:'a', icon:'💬', file:'src/components/layout/Sidebar.tsx', description:'AI Copilot link.', props:{href:'#'}, styles:{display:'flex',alignItems:'center',gap:'12px',padding:'8px 12px',borderRadius:'8px',color:'#94A3B8',fontSize:'12px',fontWeight:'600',border:'1px solid transparent'}, text:'💬 AI Copilot', events:['onClick'], children:[] }
+            ]},
+            { id:'sb-status', name:'SystemStatus', type:'div', icon:'💻', file:'src/components/layout/Sidebar.tsx', description:'Widget: Telemetry / Database / AI Model / Vector DB health rows, all showing Healthy.', props:{}, styles:{background:'rgba(30,41,59,0.4)',border:'1px solid rgba(51,65,85,0.6)',borderRadius:'12px',padding:'12px',fontSize:'10px'}, text:'', events:[], children:[
+              { id:'st-tel', name:'StatusRow.Telemetry', type:'div', icon:'●', file:'src/components/layout/Sidebar.tsx', description:'Telemetry Healthy row.', props:{}, styles:{display:'flex',justifyContent:'space-between',marginBottom:'4px'}, text:'Telemetry → Healthy', events:[], children:[] },
+              { id:'st-db', name:'StatusRow.Database', type:'div', icon:'●', file:'src/components/layout/Sidebar.tsx', description:'Database Healthy row.', props:{}, styles:{display:'flex',justifyContent:'space-between',marginBottom:'4px'}, text:'Database → Healthy', events:[], children:[] },
+              { id:'st-ai', name:'StatusRow.AIModel', type:'div', icon:'●', file:'src/components/layout/Sidebar.tsx', description:'AI Model Healthy row.', props:{}, styles:{display:'flex',justifyContent:'space-between',marginBottom:'4px'}, text:'AI Model → Healthy', events:[], children:[] },
+              { id:'st-vdb', name:'StatusRow.VectorDB', type:'div', icon:'●', file:'src/components/layout/Sidebar.tsx', description:'Vector DB Healthy row.', props:{}, styles:{display:'flex',justifyContent:'space-between'}, text:'Vector DB → Healthy', events:[], children:[] }
+            ]},
+            { id:'sb-retain', name:'DataRetention', type:'div', icon:'💾', file:'src/components/layout/Sidebar.tsx', description:'Retention widget: 15 Days / 72% / 45.6 GB of 64 GB. Green fill progress bar.', props:{}, styles:{background:'rgba(30,41,59,0.4)',border:'1px solid rgba(51,65,85,0.6)',borderRadius:'12px',padding:'12px'}, text:'', events:[], children:[
+              { id:'ret-label', name:'RetentionLabel', type:'div', icon:'📊', file:'src/components/layout/Sidebar.tsx', description:'Shows "15 Days" label and 72% percentage.', props:{}, styles:{display:'flex',justifyContent:'space-between',fontSize:'10px',marginBottom:'8px'}, text:'15 Days  |  72%', events:[], children:[] },
+              { id:'ret-bar', name:'ProgressBar', type:'div', icon:'▬', file:'src/components/layout/Sidebar.tsx', description:'Progress bar container. Inner div fills 72% in green.', props:{}, styles:{height:'6px',background:'#0f172a',borderRadius:'9999px',overflow:'hidden'}, text:'', events:[], children:[] }
+            ]}
+          ]
+        },
+        {
+          id: 'dashboard', name: 'Dashboard', type: 'component', icon: '📊',
+          file: 'src/pages/Dashboard.tsx',
+          description: 'Main page. Polls predictions (5s), topology (once), node health (15s), telemetry (15s). Flex-column: UpperGrid + CopilotBar.',
+          props: {}, styles: { flex:'1', display:'flex', flexDirection:'column', background:'#0F172A', overflow:'hidden', minHeight:'0' },
+          text: '', events: [],
+          children: [
+            {
+              id: 'upper-grid', name: 'UpperGrid', type: 'div', icon: '⊞',
+              file: 'src/pages/Dashboard.tsx',
+              description: 'Flex row. Left 70%: NetworkGraph canvas. Right 30%: TelemetryPanel + PredictionPanel stacked.',
+              props: {}, styles: { flex:'1', display:'flex', minHeight:'0', padding:'16px', gap:'16px', overflow:'hidden' },
+              text: '', events: [],
+              children: [
+                {
+                  id: 'network-graph', name: 'NetworkGraph', type: 'component', icon: '🕸',
+                  file: 'src/components/topology/NetworkGraph.tsx',
+                  description: 'Interactive topology canvas (70% wide). Renders router/switch/host nodes with force-simulation positions. Alert nodes pulse red. Click node to select. Props: topology, alerts, nodesHealth, selectedNode, onSelectNode.',
+                  props: { topology:'TopologyData|null', alerts:'PredictionAlert[]', nodesHealth:'NodeHealthInfo[]', selectedNode:'string|null', onSelectNode:'(nodeId:string)=>void' },
+                  styles: { width:'70%', display:'flex', flexDirection:'column', minHeight:'0', height:'100%' },
+                  text: '', events: ['onSelectNode'], children: []
+                },
+                {
+                  id: 'right-col', name: 'RightColumn', type: 'div', icon: '📋',
+                  file: 'src/pages/Dashboard.tsx',
+                  description: 'Right 30% column stacking TelemetryPanel (45%) over PredictionPanel (55%).',
+                  props: {}, styles: { width:'30%', display:'flex', flexDirection:'column', gap:'16px', minHeight:'0', height:'100%' },
+                  text: '', events: [],
+                  children: [
+                    {
+                      id: 'telemetry-panel', name: 'TelemetryPanel', type: 'component', icon: '📈',
+                      file: 'src/components/topology/TelemetryPanel.tsx',
+                      description: 'Live telemetry panel (45%). 2×2 Recharts AreaChart grid: Latency+PacketLoss and CPU+TxRate. Auto-refreshes 15s. Falls back to mock data when no live metrics. Props: nodeId, telemetry.',
+                      props: { nodeId:'string|null', telemetry:'TelemetrySnapshot|null' },
+                      styles: { height:'45%', minHeight:'0', background:'#111827', border:'1px solid #334155', borderRadius:'16px', padding:'16px', display:'flex', flexDirection:'column' },
+                      text: '', events: [],
+                      children: [
+                        { id:'tel-header', name:'TelemetryHeader', type:'div', icon:'📋', file:'src/components/topology/TelemetryPanel.tsx', description:'Header: Activity icon + "TELEMETRY LIVE OVERVIEW" title + auto-refresh green pulse badge.', props:{}, styles:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'14px',flexShrink:'0'}, text:'', events:[], children:[] },
+                        { id:'tel-chart-latency', name:'LatencyChart', type:'div', icon:'📉', file:'src/components/topology/TelemetryPanel.tsx', description:'Recharts AreaChart: blue Latency (ms) + red Packet Loss (%) areas with gradient fills. CartesianGrid, XAxis, YAxis, Tooltip.', props:{}, styles:{background:'rgba(30,41,59,0.45)',border:'1px solid rgba(51,65,85,0.6)',borderRadius:'12px',padding:'12px',flex:'1'}, text:'Latency (ms) & Packet Loss (%)', events:[], children:[] },
+                        { id:'tel-chart-cpu', name:'CPUChart', type:'div', icon:'📉', file:'src/components/topology/TelemetryPanel.tsx', description:'Recharts AreaChart: green CPU % + amber Tx (MB/s) areas. Same structure as latency chart.', props:{}, styles:{background:'rgba(30,41,59,0.45)',border:'1px solid rgba(51,65,85,0.6)',borderRadius:'12px',padding:'12px',flex:'1'}, text:'CPU Utilisation (%) & Load Rate', events:[], children:[] }
+                      ]
+                    },
+                    {
+                      id: 'prediction-panel', name: 'PredictionPanel', type: 'component', icon: '⚠',
+                      file: 'src/components/topology/PredictionPanel.tsx',
+                      description: 'Predictions panel (55%). Header with ShieldAlert icon, alert count badge, "View History" link. Scrollable list of PredictionCard components sorted by risk_score descending. Shows empty state when no alerts. Props: alerts, selectedNode, onSelectNode, onAnalyzeAlert.',
+                      props: { alerts:'PredictionAlert[]', selectedNode:'string|null', onSelectNode:'(id:string|null)=>void', onAnalyzeAlert:'(alert:PredictionAlert)=>void' },
+                      styles: { height:'55%', minHeight:'0', background:'#111827', border:'1px solid #334155', borderRadius:'16px', padding:'16px', display:'flex', flexDirection:'column', overflow:'hidden' },
+                      text: '', events: [],
+                      children: [
+                        { id:'pred-header', name:'PredictionHeader', type:'div', icon:'📋', file:'src/components/topology/PredictionPanel.tsx', description:'Header row: ShieldAlert icon + "Active Predictions" h2 + count badge + "View History" link.', props:{}, styles:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'14px',borderBottom:'1px solid rgba(51,65,85,0.6)',paddingBottom:'8px',flexShrink:'0'}, text:'', events:[], children:[] },
+                        {
+                          id: 'pred-card', name: 'PredictionCard', type: 'component', icon: '🃏',
+                          file: 'src/components/topology/PredictionCard.tsx',
+                          description: 'Individual alert card (Framer Motion animated). Shows: fault type + pulse dot header, risk badge, affected device, risk score progress bar, TTI, SHAP anomaly indicators grid, italic remediation block, timestamp, and "Analyze with Copilot →" button. Props: alert, isSelected, onSelect, onAnalyze.',
+                          props: { alert:'PredictionAlert', isSelected:'boolean', onSelect:'()=>void', onAnalyze:'()=>void' },
+                          styles: { background:'#1E293B', borderRadius:'12px', padding:'16px', border:'1px solid rgba(239,68,68,0.45)', cursor:'pointer', marginBottom:'12px' },
+                          text: '', events: ['onClick'],
+                          children: [
+                            { id:'card-hdr', name:'CardHeader', type:'div', icon:'📋', file:'src/components/topology/PredictionCard.tsx', description:'Pulse dot + fault type title (monospace uppercase) + risk badge (High/Medium Risk).', props:{}, styles:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'4px'}, text:'MPLS CONGESTION Predicted', events:[], children:[] },
+                            { id:'card-device', name:'AffectedDevice', type:'div', icon:'🖥', file:'src/components/topology/PredictionCard.tsx', description:'Monospace label showing affected device IP/node name.', props:{}, styles:{fontSize:'10px',color:'#64748b',fontFamily:'JetBrains Mono, monospace',marginBottom:'12px'}, text:'Affected Device: PE2', events:[], children:[] },
+                            { id:'card-metrics', name:'MetricsGrid', type:'div', icon:'📊', file:'src/components/topology/PredictionCard.tsx', description:'2-col grid: Risk Score % with filled progress bar + TTI (Time-to-Impact) estimate.', props:{}, styles:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'16px',borderBottom:'1px solid rgba(51,65,85,0.6)',paddingBottom:'12px',marginBottom:'12px'}, text:'', events:[], children:[] },
+                            { id:'card-indicators', name:'AnomalyIndicators', type:'div', icon:'⚡', file:'src/components/topology/PredictionCard.tsx', description:'SHAP-derived anomaly indicator rows. Each row: metric label + directional value (↑/↓) colored red/blue.', props:{}, styles:{marginBottom:'14px'}, text:'', events:[], children:[] },
+                            { id:'card-remediation', name:'RemediationBox', type:'div', icon:'🔧', file:'src/components/topology/PredictionCard.tsx', description:'Italic recommendation block. Bold "REMEDIATION" label + action suggestion string.', props:{}, styles:{background:'rgba(15,23,42,0.2)',border:'1px solid rgba(51,65,85,0.4)',borderRadius:'8px',padding:'8px',marginBottom:'14px',fontSize:'9px',color:'#94A3B8'}, text:'"Apply traffic shaping QoS rules and route backup logs via PE3."', events:[], children:[] },
+                            { id:'card-footer', name:'CardFooter', type:'div', icon:'📋', file:'src/components/topology/PredictionCard.tsx', description:'Footer: timestamp on left + "Analyze with Copilot →" blue CTA button on right.', props:{}, styles:{display:'flex',justifyContent:'space-between',alignItems:'center',borderTop:'1px solid rgba(51,65,85,0.4)',paddingTop:'10px'}, text:'', events:[], children:[
+                              { id:'card-analyze-btn', name:'AnalyzeButton', type:'button', icon:'🤖', file:'src/components/topology/PredictionCard.tsx', description:'CTA: "Analyze with Copilot →". Stops propagation. Blue bg, ArrowRight icon.', props:{type:'button'}, styles:{background:'#2563EB',color:'white',border:'1px solid rgba(37,99,235,0.25)',borderRadius:'8px',padding:'6px 12px',fontSize:'9px',fontWeight:'700',cursor:'pointer'}, text:'Analyze with Copilot →', events:['onClick'], children:[] }
+                            ]}
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'copilot-bar', name: 'CopilotBar', type: 'div', icon: '🤖',
+      file: 'src/pages/Dashboard.tsx',
+      description: 'Fixed 260px bottom strip for the AI NOC Copilot. Header + ChatPanel component.',
+      props: {}, styles: { height:'260px', flexShrink:'0', borderTop:'1px solid #334155', background:'#111827', display:'flex', flexDirection:'column', overflow:'hidden' },
+      text: '', events: [],
+      children: [
+        { id:'cop-header', name:'CopilotHeader', type:'div', icon:'📋', file:'src/pages/Dashboard.tsx', description:'Header bar: MessageSquareCode icon + "PRAGYA AI NOC Copilot" h3 + green Phi-3 Local pulse badge.', props:{}, styles:{padding:'10px 20px',borderBottom:'1px solid #334155',display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:'0'}, text:'', events:[], children:[
+          { id:'cop-title', name:'CopilotTitle', type:'h3', icon:'📝', file:'src/pages/Dashboard.tsx', description:'Section heading: PRAGYA AI NOC Copilot.', props:{}, styles:{fontWeight:'700',color:'white',fontSize:'11px',textTransform:'uppercase',letterSpacing:'0.08em'}, text:'PRAGYA AI NOC Copilot', events:[], children:[] },
+          { id:'cop-model-badge', name:'ModelStatusBadge', type:'div', icon:'🟢', file:'src/pages/Dashboard.tsx', description:'Green pulse dot + "Phi-3 Local" label.', props:{}, styles:{display:'flex',alignItems:'center',gap:'4px',fontSize:'8px',color:'#10B981',fontWeight:'700',letterSpacing:'0.08em'}, text:'● Phi-3 Local', events:[], children:[] }
+        ]},
+        {
+          id: 'chat-panel', name: 'ChatPanel', type: 'component', icon: '💬',
+          file: 'src/components/copilot/ChatPanel.tsx',
+          description: 'Full chat interface. State: messages[], input, isStreaming, streamingId. Streams responses via SSE /api/copilot/stream, falls back to /api/copilot/query. Loads alert context when contextAlert prop changes. Props: contextAlert.',
+          props: { contextAlert:'PredictionAlert|null' },
+          styles: { flex:'1', display:'flex', flexDirection:'column', overflow:'hidden', background:'transparent' },
+          text: '', events: [],
+          children: [
+            { id:'chat-ctx', name:'ContextBadge', type:'div', icon:'🛡', file:'src/components/copilot/ChatPanel.tsx', description:'Alert context badge (shown only when contextAlert is set). ShieldAlert icon + fault type + node name.', props:{}, styles:{padding:'8px 20px',borderBottom:'1px solid rgba(51,65,85,0.6)',display:'flex',alignItems:'center',flexShrink:'0'}, text:'Active Context: MPLS CONGESTION (PE2)', events:[], children:[] },
+            { id:'chat-msgs', name:'MessageList', type:'div', icon:'💬', file:'src/components/copilot/ChatPanel.tsx', description:'Scrollable message area. Maps messages[] to Message components. Includes streaming indicator with Loader2 spinner. Auto-scrolls to bottom on new messages.', props:{}, styles:{flex:'1',overflowY:'auto',padding:'16px',display:'flex',flexDirection:'column',gap:'16px',minHeight:'0'}, text:'', events:[], children:[
+              { id:'msg-asst', name:'Message.assistant', type:'component', icon:'🤖', file:'src/components/copilot/Message.tsx', description:'Assistant bubble: left-aligned, dark bg, renders markdown via react-markdown. Has "Show Runbook" + "View Similar Incidents" action buttons at bottom when not streaming.', props:{role:'assistant',streaming:false}, styles:{background:'#1E293B',border:'1px solid #334155',borderRadius:'12px',padding:'12px 16px',maxWidth:'90%'}, text:'I am **PRAGYA**, your offline NOC Copilot...', events:[], children:[] },
+              { id:'msg-user', name:'Message.user', type:'component', icon:'👤', file:'src/components/copilot/Message.tsx', description:'User bubble: right-aligned, blue gradient background.', props:{role:'user',streaming:false}, styles:{background:'linear-gradient(to bottom right, #2563EB, #1D4ED8)',border:'1px solid rgba(37,99,235,0.4)',borderRadius:'12px',padding:'12px 16px',maxWidth:'85%',alignSelf:'flex-end'}, text:'Analyze the BGP flap on PE1', events:[], children:[] }
+            ]},
+            {
+              id: 'input-bar', name: 'InputBar', type: 'component', icon: '⌨',
+              file: 'src/components/copilot/InputBar.tsx',
+              description: 'Sticky bottom chat input. Form with flex row: query input + absolute-positioned Send button (switches to Loader2 spinner when isStreaming). Footer disclaimer: "All responses generated locally by Phi-3 Mini". Props: input, onChange, onSubmit, isStreaming.',
+              props: { input:'string', isStreaming:'boolean' },
+              styles: { padding:'16px', background:'#111827', borderTop:'1px solid #334155', flexShrink:'0' },
+              text: '', events: ['onSubmit'],
+              children: [
+                { id:'qry-input', name:'QueryInput', type:'input', icon:'📝', file:'src/components/copilot/InputBar.tsx', description:'Text field for NOC queries. id="copilot-query-field". Disabled when isStreaming. Placeholder: "Ask about network issues, runbooks, vtysh diagnostics commands..."', props:{type:'text',placeholder:'Ask about network issues, runbooks, vtysh diagnostics commands...',id:'copilot-query-field'}, styles:{flex:'1',background:'rgba(15,23,42,0.6)',border:'1px solid #334155',borderRadius:'12px',padding:'10px 48px 10px 16px',color:'#F8FAFC',fontSize:'12px'}, text:'', events:['onChange','onKeyPress'], children:[] },
+                { id:'send-btn', name:'SendButton', type:'button', icon:'📤', file:'src/components/copilot/InputBar.tsx', description:'Submit button. id="copilot-submit-btn". Shows Send icon normally, Loader2 spinner when streaming. Disabled when input empty or streaming.', props:{type:'submit',id:'copilot-submit-btn'}, styles:{background:'#2563EB',color:'white',border:'1px solid rgba(37,99,235,0.2)',borderRadius:'8px',padding:'6px 12px',cursor:'pointer',position:'absolute',right:'8px',top:'50%',transform:'translateY(-50%)'}, text:'→', events:['onClick'], children:[] }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+};
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let state = {
+  tree: JSON.parse(JSON.stringify(COMPONENT_TREE)),
+  selectedId: null,
+  expandedIds: new Set(['root','header','body-row','sidebar','sb-nav','dashboard','upper-grid','right-col','telemetry-panel','prediction-panel','pred-card','copilot-bar','chat-panel','input-bar']),
+  activeTab: 'info',
+  history: [],
+  redoStack: [],
+  changes: [],
+  changeCount: 0,
+  replaceTarget: null,
+  replaceChoice: null,
+  previewMode: 'visual',
+};
+
+// ══════════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════════
+function findNode(tree, id) {
+  if (tree.id === id) return tree;
+  for (const c of (tree.children||[])) { const f=findNode(c,id); if(f) return f; }
+  return null;
+}
+function findParent(tree, id, parent=null) {
+  if (tree.id === id) return parent;
+  for (const c of (tree.children||[])) { const f=findParent(c,id,tree); if(f!==undefined) return f; }
+  return undefined;
+}
+function getAllIds(tree,acc=[]) { acc.push(tree.id); (tree.children||[]).forEach(c=>getAllIds(c,acc)); return acc; }
+function cssKey(k) { return k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()); }
+function jsKey(k) { return k.replace(/-([a-z])/g,(_,c)=>c.toUpperCase()); }
+function escapeHTML(str) { return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ══════════════════════════════════════════════════════════════
+// UNDO/REDO
+// ══════════════════════════════════════════════════════════════
+function snapshot() { state.history.push(JSON.stringify(state.tree)); if(state.history.length>50) state.history.shift(); state.redoStack=[]; }
+function undoChange() { if(!state.history.length){toast('Nothing to undo','info');return;} state.redoStack.push(JSON.stringify(state.tree)); state.tree=JSON.parse(state.history.pop()); renderAll(); toast('Undone','info'); }
+function redoChange() { if(!state.redoStack.length){toast('Nothing to redo','info');return;} state.history.push(JSON.stringify(state.tree)); state.tree=JSON.parse(state.redoStack.pop()); renderAll(); toast('Redone','info'); }
+
+// ══════════════════════════════════════════════════════════════
+// TREE RENDERING
+// ══════════════════════════════════════════════════════════════
+function renderTree() {
+  const container=document.getElementById('tree-container');
+  const filter=(document.getElementById('tree-search').value||'').toLowerCase();
+  container.innerHTML='';
+  renderTreeNode(state.tree,container,0,filter);
+}
+function nodeMatch(n,f){return n.name.toLowerCase().includes(f)||n.type.toLowerCase().includes(f);}
+function hasMatch(n,f){return nodeMatch(n,f)||(n.children||[]).some(c=>hasMatch(c,f));}
+
+function renderTreeNode(node,parent,depth,filter) {
+  if(filter&&!hasMatch(node,filter)) return;
+  const el=document.createElement('div'); el.className='tree-node'; el.setAttribute('data-id',node.id); el.draggable=true;
+  const row=document.createElement('div'); row.className='tree-row'+(state.selectedId===node.id?' selected':'');
+  row.onclick=e=>{e.stopPropagation();selectNode(node.id);};
+
+  const tog=document.createElement('span'); tog.className='tree-toggle'+((state.expandedIds.has(node.id)&&node.children?.length)?' open':'');
+  if(node.children?.length){tog.textContent='▶';tog.onclick=e=>{e.stopPropagation();toggleExpand(node.id);};}
+  row.appendChild(tog);
+
+  const ic=document.createElement('span'); ic.className='tree-icon'; ic.textContent=node.icon||'◆'; row.appendChild(ic);
+  const lbl=document.createElement('span'); lbl.className='tree-label';
+  if(filter&&node.name.toLowerCase().includes(filter)) lbl.innerHTML=node.name.replace(new RegExp(`(${filter})`,'gi'),'<mark style="background:rgba(37,99,235,.3);color:#93c5fd;border-radius:2px;">$1</mark>');
+  else lbl.textContent=node.name;
+  row.appendChild(lbl);
+
+  const tag=document.createElement('span'); tag.className='tree-type-tag'; tag.textContent=node.type; row.appendChild(tag);
+
+  const acts=document.createElement('div'); acts.className='tree-node-actions';
+  const rb=document.createElement('button'); rb.className='tree-node-btn'; rb.title='Replace'; rb.textContent='⇄'; rb.onclick=e=>{e.stopPropagation();openReplaceModal(node.id);}; acts.appendChild(rb);
+  if(node.id!=='root'){const db=document.createElement('button');db.className='tree-node-btn';db.title='Delete';db.textContent='✕';db.onclick=e=>{e.stopPropagation();deleteNode(node.id);};acts.appendChild(db);}
+  row.appendChild(acts);
+
+  el.addEventListener('dragstart',e=>e.dataTransfer.setData('nodeId',node.id));
+  el.addEventListener('dragover',e=>{e.preventDefault();row.classList.add('drag-over');});
+  el.addEventListener('dragleave',()=>row.classList.remove('drag-over'));
+  el.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drag-over');const src=e.dataTransfer.getData('nodeId');if(src&&src!==node.id)moveNode(src,node.id);});
+
+  el.appendChild(row);
+  if(node.children?.length&&state.expandedIds.has(node.id)){
+    const ch=document.createElement('div');ch.className='tree-children';
+    node.children.forEach(c=>renderTreeNode(c,ch,depth+1,filter));
+    el.appendChild(ch);
+  }
+  parent.appendChild(el);
+}
+
+function toggleExpand(id){if(state.expandedIds.has(id))state.expandedIds.delete(id);else state.expandedIds.add(id);renderTree();}
+function expandAll(){getAllIds(state.tree).forEach(id=>state.expandedIds.add(id));renderTree();}
+function collapseAll(){state.expandedIds.clear();state.expandedIds.add('root');renderTree();}
+function filterTree(v){if(v)expandAll();renderTree();}
+
+// ══════════════════════════════════════════════════════════════
+// SELECT & BREADCRUMB
+// ══════════════════════════════════════════════════════════════
+function selectNode(id) {
+  state.selectedId=id; renderTree(); renderEditor(); highlightPreview(id);
+  const n=findNode(state.tree,id);
+  if(n){document.getElementById('status-msg').textContent=`Selected: ${n.name} (${n.type}) — ${n.file}`;document.getElementById('selected-path').textContent=getBreadcrumb(id);}
+}
+function getBreadcrumb(id){
+  const path=[]; const n=findNode(state.tree,id); if(!n) return '';
+  path.unshift(n.name); let p=findParent(state.tree,id);
+  while(p&&p.id!=='root'){path.unshift(p.name);p=findParent(state.tree,p.id);}
+  if(p) path.unshift('App'); return path.join(' › ');
+}
+
+// ══════════════════════════════════════════════════════════════
+// EDITOR
+// ══════════════════════════════════════════════════════════════
+function switchTab(tab){state.activeTab=tab;document.querySelectorAll('.editor-tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===tab));renderEditor();}
+
+function renderEditor(){
+  const c=document.getElementById('editor-content');
+  if(!state.selectedId){c.innerHTML='<div class="no-selection"><div class="icon">📐</div><h3>No Component Selected</h3><p>Click a node in the tree or an element in the preview.</p></div>';return;}
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  if(state.activeTab==='info') c.innerHTML=renderInfoTab(n);
+  else if(state.activeTab==='styles') c.innerHTML=renderStylesTab(n);
+  else if(state.activeTab==='events') c.innerHTML=renderEventsTab(n);
+  else if(state.activeTab==='code') c.innerHTML=renderCodeTab(n);
+}
+
+function renderInfoTab(n){
+  const typeOpts=['div','span','p','h1','h2','h3','h4','button','input','textarea','select','a','nav','aside','header','section','article','main','ul','li','form','label','img','component','table','thead','tbody','tr','td','th','figure','blockquote'].map(t=>`<option${t===n.type?' selected':''}>${t}</option>`).join('');
+  return `
+  <div class="prop-section"><div class="prop-section-title">Identity</div>
+    <div class="prop-row"><span class="prop-label">Name</span><input class="prop-input" value="${n.name}" oninput="updateProp('name',this.value)"/></div>
+    <div class="prop-row"><span class="prop-label">Type</span><select class="prop-select" onchange="updateProp('type',this.value)">${typeOpts}</select></div>
+    <div class="prop-row"><span class="prop-label">File</span><input class="prop-input" value="${n.file}" style="color:var(--blue);font-size:9px;" oninput="updateProp('file',this.value)"/></div>
+    <div class="prop-row"><span class="prop-label">Icon</span><input class="prop-input" value="${n.icon||''}" style="width:50px;font-size:14px;" oninput="updateProp('icon',this.value)"/></div>
+  </div>
+  <div class="prop-section"><div class="prop-section-title">Content</div>
+    <div class="prop-row"><span class="prop-label">Text</span><textarea class="prop-input textarea" oninput="updateProp('text',this.value)">${n.text||''}</textarea></div>
+    <div class="prop-row"><span class="prop-label">Desc</span><textarea class="prop-input textarea" oninput="updateProp('description',this.value)">${n.description||''}</textarea></div>
+  </div>
+  ${Object.keys(n.props||{}).length?`<div class="prop-section"><div class="prop-section-title">React Props</div>${Object.entries(n.props).map(([k,v])=>`<div class="prop-row"><span class="prop-label" style="font-family:'JetBrains Mono';color:var(--blue);font-size:8px;">${k}</span><input class="prop-input" value="${v}" oninput="updateReactProp('${k}',this.value)"/></div>`).join('')}</div>`:''}
+  <div class="prop-section"><div class="prop-section-title">Actions</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn btn-ghost" onclick="openReplaceModal('${n.id}')">⇄ Replace</button>
+      ${n.id!=='root'?`<button class="btn btn-danger" onclick="deleteNode('${n.id}')">✕ Delete</button>`:''}
+      <button class="btn btn-ghost" onclick="duplicateNode('${n.id}')">⊕ Duplicate</button>
+      <button class="btn btn-ghost" onclick="wrapNode('${n.id}')">⊞ Wrap div</button>
+    </div>
+  </div>`;
+}
+
+function renderStylesTab(n){
+  const s=n.styles||{};
+  const pal=['#0F172A','#111827','#1E293B','#334155','#2563EB','#10B981','#EF4444','#F59E0B','#F8FAFC','#94A3B8','#6366F1','transparent'];
+  const raw=Object.entries(s).map(([k,v])=>`${cssKey(k)}: ${v};`).join('\n');
+  return `
+  <div class="prop-section"><div class="prop-section-title">Layout</div><div class="style-grid">
+    <div class="style-item"><label>display</label><input value="${s.display||''}" oninput="updateStyle('display',this.value)"/></div>
+    <div class="style-item"><label>flexDirection</label><input value="${s.flexDirection||''}" oninput="updateStyle('flexDirection',this.value)"/></div>
+    <div class="style-item"><label>justifyContent</label><input value="${s.justifyContent||''}" oninput="updateStyle('justifyContent',this.value)"/></div>
+    <div class="style-item"><label>alignItems</label><input value="${s.alignItems||''}" oninput="updateStyle('alignItems',this.value)"/></div>
+    <div class="style-item"><label>gap</label><input value="${s.gap||''}" oninput="updateStyle('gap',this.value)"/></div>
+    <div class="style-item"><label>flex</label><input value="${s.flex||''}" oninput="updateStyle('flex',this.value)"/></div>
+    <div class="style-item"><label>overflow</label><input value="${s.overflow||''}" oninput="updateStyle('overflow',this.value)"/></div>
+    <div class="style-item"><label>position</label><input value="${s.position||''}" oninput="updateStyle('position',this.value)"/></div>
+  </div></div>
+  <div class="prop-section"><div class="prop-section-title">Sizing</div><div class="style-grid">
+    <div class="style-item"><label>width</label><input value="${s.width||''}" oninput="updateStyle('width',this.value)"/></div>
+    <div class="style-item"><label>height</label><input value="${s.height||''}" oninput="updateStyle('height',this.value)"/></div>
+    <div class="style-item"><label>minHeight</label><input value="${s.minHeight||''}" oninput="updateStyle('minHeight',this.value)"/></div>
+    <div class="style-item"><label>maxWidth</label><input value="${s.maxWidth||''}" oninput="updateStyle('maxWidth',this.value)"/></div>
+    <div class="style-item"><label>padding</label><input value="${s.padding||''}" oninput="updateStyle('padding',this.value)"/></div>
+    <div class="style-item"><label>margin</label><input value="${s.margin||''}" oninput="updateStyle('margin',this.value)"/></div>
+    <div class="style-item"><label>borderRadius</label><input value="${s.borderRadius||''}" oninput="updateStyle('borderRadius',this.value)"/></div>
+    <div class="style-item"><label>flexShrink</label><input value="${s.flexShrink||''}" oninput="updateStyle('flexShrink',this.value)"/></div>
+  </div></div>
+  <div class="prop-section"><div class="prop-section-title">Typography</div><div class="style-grid">
+    <div class="style-item"><label>fontSize</label><input value="${s.fontSize||''}" oninput="updateStyle('fontSize',this.value)"/></div>
+    <div class="style-item"><label>fontWeight</label><input value="${s.fontWeight||''}" oninput="updateStyle('fontWeight',this.value)"/></div>
+    <div class="style-item"><label>fontFamily</label><input value="${s.fontFamily||''}" oninput="updateStyle('fontFamily',this.value)"/></div>
+    <div class="style-item"><label>letterSpacing</label><input value="${s.letterSpacing||''}" oninput="updateStyle('letterSpacing',this.value)"/></div>
+    <div class="style-item"><label>textTransform</label><input value="${s.textTransform||''}" oninput="updateStyle('textTransform',this.value)"/></div>
+    <div class="style-item"><label>lineHeight</label><input value="${s.lineHeight||''}" oninput="updateStyle('lineHeight',this.value)"/></div>
+  </div></div>
+  <div class="prop-section"><div class="prop-section-title">Color</div>
+    <div class="prop-row"><span class="prop-label">background</span><div class="color-row"><input type="color" class="color-swatch" id="bg-cp" value="${s.background&&s.background.startsWith('#')?s.background:'#111827'}" oninput="updateStyle('background',this.value)"/><input class="prop-input" style="flex:1;" value="${s.background||''}" oninput="updateStyle('background',this.value)"/></div></div>
+    <div class="prop-row"><span class="prop-label">color</span><div class="color-row"><input type="color" class="color-swatch" id="fg-cp" value="${s.color&&s.color.startsWith('#')?s.color:'#F8FAFC'}" oninput="updateStyle('color',this.value)"/><input class="prop-input" style="flex:1;" value="${s.color||''}" oninput="updateStyle('color',this.value)"/></div></div>
+    <div class="prop-row"><span class="prop-label">border</span><input class="prop-input" value="${s.border||''}" oninput="updateStyle('border',this.value)"/></div>
+    <div class="prop-section-title" style="margin-top:8px;">Palette</div>
+    <div class="color-palette">${pal.map(c=>`<div class="palette-swatch" style="background:${c};" title="${c}" onclick="updateStyle('background','${c}');renderEditor();"></div>`).join('')}</div>
+  </div>
+  <div class="prop-section"><div class="prop-section-title">Raw CSS</div>
+    <textarea class="prop-input textarea" style="min-height:70px;font-size:9px;" oninput="parseRawCSS(this.value)">${escapeHTML(raw)}</textarea>
+  </div>`;
+}
+
+function renderEventsTab(n){
+  const evs=n.events||[];
+  const all=['onClick','onChange','onSubmit','onKeyDown','onKeyPress','onMouseEnter','onMouseLeave','onFocus','onBlur','onScroll','onDrag','onDrop','onLoad','onError'];
+  return `
+  <div class="prop-section"><div class="prop-section-title">Event Handlers</div>
+    <div class="events-list">${evs.length?evs.map(ev=>`<div class="event-row"><span class="event-name">${ev}</span><span class="event-handler">() => { /* handler */ }</span><button class="tree-node-btn" onclick="removeEvent('${ev}')" title="Remove">✕</button></div>`).join(''):'<div style="color:var(--dim);font-size:10px;font-style:italic;padding:6px 0;">No event handlers defined.</div>'}</div>
+  </div>
+  <div class="prop-section"><div class="prop-section-title">Add Event</div>
+    <div class="prop-row"><select class="prop-select" id="new-ev">${all.filter(e=>!evs.includes(e)).map(e=>`<option>${e}</option>`).join('')}</select><button class="btn btn-ghost" style="margin-left:5px;" onclick="addEvent(document.getElementById('new-ev').value)">+ Add</button></div>
+  </div>`;
+}
+
+function renderCodeTab(n){
+  const styleLines=Object.entries(n.styles||{}).map(([k,v])=>`  ${cssKey(k)}: ${v};`).join('\n');
+  const propsLine=Object.keys(n.props||{}).length?`\n  ${Object.keys(n.props).join(',\n  ')},\n`:'';
+  const snippet=n.type==='component'
+    ?`// ${n.file}\nexport default function ${n.name}({${propsLine}}) {\n  return (\n    <div style={{...}}>\n      {/* ${n.description} */}\n    </div>\n  );\n}`
+    :`// ${n.file}\n<${n.type}\n  style={{\n${Object.entries(n.styles||{}).map(([k,v])=>`    ${k}: '${v}',`).join('\n')}\n  }}\n>${n.text||'...'}</${n.type}>`;
+  return `
+  <div class="prop-section"><div class="prop-section-title">Source</div>
+    <div style="font-size:10px;font-family:'JetBrains Mono';color:var(--blue);padding:5px 7px;background:var(--card);border-radius:5px;border:1px solid var(--border);">📄 ${n.file}</div>
+  </div>
+  <div class="prop-section"><div class="prop-section-title">JSX Snippet</div>
+    <div style="background:#030710;border:1px solid var(--border);border-radius:7px;padding:8px;overflow-x:auto;">
+      <pre style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#e2e8f0;line-height:1.6;white-space:pre-wrap;">${escapeHTML(snippet)}</pre>
+    </div>
+  </div>
+  <div class="prop-section"><div class="prop-section-title">CSS</div>
+    <div style="background:#030710;border:1px solid var(--border);border-radius:7px;padding:8px;overflow-x:auto;">
+      <pre style="font-family:'JetBrains Mono',monospace;font-size:9px;color:#bae6fd;line-height:1.6;">${escapeHTML(styleLines||'/* No styles */')}</pre>
+    </div>
+  </div>
+  <div class="prop-section"><button class="btn btn-primary" onclick="exportSingleComponent('${n.id}')">⤓ Export ${n.name}.tsx</button></div>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// PROPERTY UPDATES
+// ══════════════════════════════════════════════════════════════
+function updateProp(key,value){
+  if(!state.selectedId) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  const old=n[key]; snapshot(); n[key]=value;
+  addDiff(n.file,key,old,value,n.name); bumpCount();
+  if(key==='name') renderTree(); renderPreview();
+}
+function updateStyle(key,value){
+  if(!state.selectedId) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  const old=(n.styles||{})[key]; snapshot();
+  if(!n.styles) n.styles={};
+  n.styles[key]=value;
+  addDiff(n.file,`style.${cssKey(key)}`,old||'',value,n.name); bumpCount(); renderPreview();
+}
+function updateReactProp(key,value){
+  if(!state.selectedId) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  snapshot(); n.props[key]=value; addDiff(n.file,`prop.${key}`,'',value,n.name); bumpCount();
+}
+function parseRawCSS(raw){
+  if(!state.selectedId) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  snapshot(); const styles={};
+  raw.split('\n').forEach(line=>{const m=line.match(/^\s*([\w-]+)\s*:\s*(.+?)\s*;?\s*$/);if(m)styles[jsKey(m[1])]=m[2];});
+  n.styles=styles; renderPreview();
+}
+function addEvent(name){
+  if(!state.selectedId||!name) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  snapshot(); if(!n.events) n.events=[];
+  if(!n.events.includes(name)){n.events.push(name);addDiff(n.file,'events','',name,n.name);bumpCount();renderEditor();toast(`Added: ${name}`,'success');}
+}
+function removeEvent(name){
+  if(!state.selectedId) return;
+  const n=findNode(state.tree,state.selectedId); if(!n) return;
+  snapshot(); n.events=(n.events||[]).filter(e=>e!==name); renderEditor(); toast(`Removed: ${name}`,'info');
+}
+function bumpCount(){state.changeCount++;document.getElementById('change-count').textContent=state.changeCount;}
+
+// ══════════════════════════════════════════════════════════════
+// NODE OPS
+// ══════════════════════════════════════════════════════════════
+function deleteNode(id){
+  if(id==='root'){toast('Cannot delete root','error');return;}
+  const n=findNode(state.tree,id); if(!n) return;
+  if(!confirm(`Delete "${n.name}"?`)) return;
+  snapshot(); removeNodeFromTree(state.tree,id);
+  if(state.selectedId===id) state.selectedId=null;
+  addDiff(n.file,'component',n.name,'[DELETED]',n.name); bumpCount(); renderAll(); toast(`Deleted: ${n.name}`,'info');
+}
+function removeNodeFromTree(tree,id){
+  if(!tree.children) return;
+  const idx=tree.children.findIndex(c=>c.id===id);
+  if(idx>=0){tree.children.splice(idx,1);return;}
+  tree.children.forEach(c=>removeNodeFromTree(c,id));
+}
+function duplicateNode(id){
+  const n=findNode(state.tree,id),p=findParent(state.tree,id); if(!n||!p) return;
+  snapshot(); const cl=JSON.parse(JSON.stringify(n)); cl.id=id+'_copy_'+Date.now(); cl.name=n.name+'_copy';
+  const idx=p.children.findIndex(c=>c.id===id); p.children.splice(idx+1,0,cl);
+  bumpCount(); renderAll(); toast(`Duplicated: ${n.name}`,'success');
+}
+function wrapNode(id){
+  const n=findNode(state.tree,id),p=findParent(state.tree,id); if(!n||!p) return;
+  snapshot();
+  const w={id:'wrap_'+Date.now(),name:'div',type:'div',icon:'📐',file:n.file,description:`Wrapper around ${n.name}`,props:{},styles:{display:'flex',flexDirection:'column'},text:'',events:[],children:[JSON.parse(JSON.stringify(n))]};
+  const idx=p.children.findIndex(c=>c.id===id); p.children.splice(idx,1,w);
+  renderAll(); toast(`Wrapped ${n.name} in div`,'success');
+}
+function moveNode(srcId,targetId){
+  if(srcId===targetId) return;
+  const sn=JSON.parse(JSON.stringify(findNode(state.tree,srcId))),tn=findNode(state.tree,targetId);
+  if(!sn||!tn) return;
+  if(getAllIds(sn).includes(targetId)){toast('Cannot move into own descendant','error');return;}
+  snapshot(); removeNodeFromTree(state.tree,srcId);
+  if(!tn.children) tn.children=[];
+  tn.children.push(sn); state.expandedIds.add(targetId); bumpCount(); renderAll(); toast(`Moved ${sn.name} into ${tn.name}`,'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// REPLACE MODAL
+// ══════════════════════════════════════════════════════════════
+const REPLACE_OPTS=[
+  {type:'div',icon:'📦',label:'div'},{type:'section',icon:'📐',label:'section'},
+  {type:'button',icon:'🖱',label:'button'},{type:'input',icon:'⌨',label:'input'},
+  {type:'textarea',icon:'📝',label:'textarea'},{type:'select',icon:'▼',label:'select'},
+  {type:'a',icon:'🔗',label:'link (a)'},{type:'p',icon:'📋',label:'paragraph'},
+  {type:'h2',icon:'H2',label:'heading h2'},{type:'h3',icon:'H3',label:'heading h3'},
+  {type:'img',icon:'🖼',label:'image'},{type:'table',icon:'📊',label:'table'},
+  {type:'ul',icon:'≡',label:'list (ul)'},{type:'form',icon:'📋',label:'form'},
+  {type:'span',icon:'✏',label:'span'},{type:'nav',icon:'🗺',label:'nav'},
+  {type:'component',icon:'⚛',label:'Component'},{type:'card',icon:'🃏',label:'Card'},
+  {type:'modal',icon:'🪟',label:'Modal'},{type:'table',icon:'🗃',label:'table'},
+];
+function openReplaceModal(id){
+  state.replaceTarget=id; state.replaceChoice=null;
+  document.getElementById('replace-grid').innerHTML=REPLACE_OPTS.map(o=>`<div class="replace-opt" onclick="selectReplaceOpt('${o.type}',this)"><div class="icon">${o.icon}</div><div class="label">${o.label}</div></div>`).join('');
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function selectReplaceOpt(type,el){state.replaceChoice=type;document.querySelectorAll('.replace-opt').forEach(e=>e.classList.remove('selected'));el.classList.add('selected');}
+function confirmReplace(){
+  if(!state.replaceTarget||!state.replaceChoice){toast('Select a type first','error');return;}
+  const n=findNode(state.tree,state.replaceTarget); if(!n) return;
+  const old=n.type; snapshot(); n.type=state.replaceChoice;
+  if(state.replaceChoice==='button'){n.icon='🖱';if(!n.events.includes('onClick'))n.events.push('onClick');}
+  else if(state.replaceChoice==='input'){n.icon='⌨';n.props={...n.props,type:'text'};}
+  else if(state.replaceChoice==='table'){n.icon='📊';}
+  else if(state.replaceChoice==='img'){n.icon='🖼';n.props={...n.props,src:'',alt:n.name};}
+  addDiff(n.file,'type',old,state.replaceChoice,n.name); bumpCount(); closeModal(); renderAll(); toast(`Replaced with <${state.replaceChoice}>`,'success');
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('show');state.replaceTarget=null;state.replaceChoice=null;}
+
+// ══════════════════════════════════════════════════════════════
+// PREVIEW
+// ══════════════════════════════════════════════════════════════
+function renderPreview(){
+  if(state.previewMode==='visual') renderVisual();
+  else if(state.previewMode==='html') renderHTMLView();
+  else renderTreeMap();
+}
+function renderVisual(){
+  const root=document.getElementById('ui-preview-root'); root.innerHTML='';
+  root.appendChild(buildPreviewNode(state.tree));
+  if(state.selectedId) highlightPreview(state.selectedId);
+}
+function buildPreviewNode(n){
+  const el=buildEl(n);
+  (n.children||[]).forEach(c=>el.appendChild(buildPreviewNode(c)));
+  return el;
+}
+function buildEl(n){
+  let tag=n.type; if(['component','card','modal'].includes(tag)) tag='div';
+  const el=document.createElement(tag);
+  el.setAttribute('data-preview-id',n.id);
+  el.title=`${n.name} (${n.type})`;
+  if(n.styles) Object.assign(el.style,n.styles);
+  if(n.props){for(const[k,v]of Object.entries(n.props)){if(k==='type'&&tag==='input')el.type=v;else if(k==='placeholder')el.placeholder=v;else if(k==='href')el.href=v||'#';else if(k==='src')el.src=v;else if(k==='alt')el.alt=v;}}
+  if(n.text&&!['input','img'].includes(tag)){const s=document.createElement('span');s.textContent=n.text;el.appendChild(s);}
+  el.addEventListener('click',e=>{e.stopPropagation();selectNode(n.id);});
+  el.addEventListener('mouseenter',()=>{if(n.id!==state.selectedId)el.style.outline='1px dashed rgba(37,99,235,.5)';});
+  el.addEventListener('mouseleave',()=>{if(n.id!==state.selectedId)el.style.outline='';});
+  return el;
+}
+function highlightPreview(id){
+  document.querySelectorAll('[data-preview-id]').forEach(el=>{el.style.outline='';el.style.boxShadow='';});
+  const el=document.querySelector(`[data-preview-id="${id}"]`);
+  if(el){el.style.outline='2px solid #2563eb';el.style.outlineOffset='2px';el.style.boxShadow='0 0 0 4px rgba(37,99,235,.15)';el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function renderHTMLView(){document.getElementById('html-output').textContent=genHTML(state.tree,0);}
+function genHTML(n,i){
+  const pad=' '.repeat(i*2),tag=['component','card','modal'].includes(n.type)?'div':n.type;
+  const ss=Object.entries(n.styles||{}).map(([k,v])=>`${cssKey(k)}:${v}`).join(';');
+  const a=`data-component="${n.name}"${ss?` style="${ss}"`:''}`; 
+  if(!n.children?.length&&!n.text) return `${pad}<${tag} ${a}></${tag}>`;
+  const inner=(n.text?`\n${pad}  ${n.text}`:'')+((n.children||[]).map(c=>'\n'+genHTML(c,i+1)).join(''));
+  return `${pad}<${tag} ${a}>${inner}\n${pad}</${tag}>`;
+}
+function renderTreeMap(){
+  const c=document.getElementById('treemap-output'); c.innerHTML='';
+  c.appendChild(buildTMNode(state.tree,0));
+}
+function buildTMNode(n,d){
+  const cols=['#2563EB','#10B981','#F59E0B','#EF4444','#6366F1','#0EA5E9'],col=cols[d%cols.length];
+  const el=document.createElement('div');
+  el.style.cssText=`border:2px solid ${col};border-radius:9px;padding:10px;margin:5px;background:rgba(15,23,42,0.4);cursor:pointer;transition:all .15s;`;
+  el.innerHTML=`<div style="font-size:10px;font-weight:700;color:${col};margin-bottom:3px;">${n.icon||''} ${n.name}</div><div style="font-size:8px;color:#64748b;font-family:'JetBrains Mono';">${n.type} • ${n.file}</div>`;
+  el.onclick=e=>{e.stopPropagation();selectNode(n.id);};
+  el.onmouseenter=()=>{el.style.transform='translateY(-1px)';el.style.boxShadow=`0 4px 12px ${col}33`;};
+  el.onmouseleave=()=>{el.style.transform='';el.style.boxShadow='';};
+  if(n.children?.length){const w=document.createElement('div');w.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;';n.children.forEach(c=>w.appendChild(buildTMNode(c,d+1)));el.appendChild(w);}
+  return el;
+}
+function switchPreview(mode){
+  state.previewMode=mode;
+  document.querySelectorAll('#preview-toolbar .tab').forEach((t,i)=>t.classList.toggle('active',['visual','html','tree'][i]===mode));
+  document.getElementById('preview-visual').style.display=mode==='visual'?'':'none';
+  document.getElementById('preview-html').style.display=mode==='html'?'':'none';
+  document.getElementById('preview-treemap').style.display=mode==='tree'?'':'none';
+  renderPreview();
+}
+
+// ══════════════════════════════════════════════════════════════
+// DIFF
+// ══════════════════════════════════════════════════════════════
+function addDiff(file,prop,oldVal,newVal,cName){
+  state.changes.push({file,prop,oldVal:String(oldVal||''),newVal:String(newVal||''),cName,ts:Date.now()});
+  renderDiff();
+}
+function renderDiff(){
+  const out=document.getElementById('diff-output');
+  if(!state.changes.length){out.innerHTML='<div class="diff-empty">No changes yet.</div>';return;}
+  const byFile={};
+  state.changes.forEach(ch=>{if(!byFile[ch.file])byFile[ch.file]=[];byFile[ch.file].push(ch);});
+  let html='';
+  for(const[file,changes]of Object.entries(byFile)){
+    html+=`<div class="diff-file">--- a/${file}</div><div class="diff-file">+++ b/${file}</div>`;
+    changes.forEach(ch=>{
+      html+=`<div><span class="diff-context">@@ ${ch.cName} / ${ch.prop} @@</span></div>`;
+      if(ch.oldVal) html+=`<div class="diff-remove">- ${ch.prop}: "${escapeHTML(ch.oldVal)}"</div>`;
+      html+=`<div class="diff-add">+ ${ch.prop}: "${escapeHTML(ch.newVal)}"</div>`;
+    });
+    html+='<br/>';
+  }
+  out.innerHTML=html; out.scrollTop=out.scrollHeight;
+}
+function clearDiff(){state.changes=[];renderDiff();}
+function copyDiff(){navigator.clipboard.writeText(state.changes.map(ch=>`${ch.file}: ${ch.prop} "${ch.oldVal}" → "${ch.newVal}"`).join('\n')).then(()=>toast('Diff copied','success'));}
+function toggleDiff(){const p=document.getElementById('diff-panel');p.style.display=p.style.display==='none'?'':'none';}
+
+// ══════════════════════════════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════════════════════════════
+function exportCode(){
+  const files={}; collectFiles(state.tree,files);
+  let out='# PRAGYA Frontend — Exported UI\n# Generated by PRAGYA UI Editor\n# Changes: '+state.changeCount+'\n\n';
+  for(const[file,nodes]of Object.entries(files)){
+    out+='\n'+'='.repeat(60)+'\nFILE: '+file+'\n'+'='.repeat(60)+'\n\n';
+    nodes.forEach(n=>{out+=genCompCode(n)+'\n\n';});
+  }
+  if(state.changes.length){
+    out+='\n'+'='.repeat(60)+'\nDIFF SUMMARY\n'+'='.repeat(60)+'\n';
+    state.changes.forEach(ch=>{out+=`• [${ch.file}] ${ch.cName}.${ch.prop}: "${ch.oldVal}" → "${ch.newVal}"\n`;});
+  }
+  const blob=new Blob([out],{type:'text/plain'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`PRAGYA-UI-Export-${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();URL.revokeObjectURL(url);toast('UI code exported!','success');
+}
+function collectFiles(n,acc){if(!acc[n.file])acc[n.file]=[];if(n.type==='component')acc[n.file].push(n);(n.children||[]).forEach(c=>collectFiles(c,acc));return acc;}
+function genCompCode(n){
+  const sl=Object.entries(n.styles||{}).map(([k,v])=>`    ${k}: '${v}',`).join('\n');
+  const pl=Object.keys(n.props||{}).length?'\n  '+Object.keys(n.props).join(',\n  ')+',\n':'';
+  return `// ${n.name} — ${n.description}\nexport default function ${n.name}({${pl}}) {\n  return (\n    <div style={{\n${sl}\n    }}>\n      ${n.text?`<span>${n.text}</span>`:`{/* Children */}`}\n    </div>\n  );\n}`;
+}
+function exportSingleComponent(id){
+  const n=findNode(state.tree,id); if(!n) return;
+  const code=genCompCode(n);
+  const blob=new Blob([code],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`${n.name}.tsx`;a.click();URL.revokeObjectURL(url);toast(`Exported ${n.name}.tsx`,'success');
+}
+
+// ══════════════════════════════════════════════════════════════
+// TOASTS
+// ══════════════════════════════════════════════════════════════
+function toast(msg,type='info'){
+  const c=document.getElementById('toast'),el=document.createElement('div');
+  el.className=`toast-item ${type}`;
+  el.innerHTML=`<span>${{success:'✓',error:'✕',info:'ℹ'}[type]||'ℹ'}</span> ${msg}`;
+  c.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300);},2500);
+}
+
+// ══════════════════════════════════════════════════════════════
+// RESET / HELP
+// ══════════════════════════════════════════════════════════════
+function resetAll(){
+  if(!confirm('Reset all changes to original PRAGYA UI?')) return;
+  state.tree=JSON.parse(JSON.stringify(COMPONENT_TREE));
+  state.selectedId=null;state.history=[];state.redoStack=[];state.changes=[];state.changeCount=0;
+  document.getElementById('change-count').textContent='0';
+  renderAll();toast('Reset to original','info');
+}
+function showHelp(){alert(`PRAGYA UI Editor — Help
+
+🌳 COMPONENT TREE (Left)
+  • Click node → Select & inspect
+  • ▶ Arrow → Expand / collapse
+  • ⇄ → Replace element type
+  • ✕ → Delete component
+  • Drag & Drop → Rearrange layout
+  • Search bar → Filter by name/type
+
+✏ PROPERTIES PANEL (Right)
+  • Info → Name, type, text, description, React props
+  • Styles → Layout, sizing, typography, color
+  • Events → Add / remove event handlers
+  • Code → JSX snippet & export
+
+🖥 LIVE PREVIEW (Center)
+  • Click element → Selects in tree
+  • Hover → Dashed highlight
+  • Visual / HTML Source / Tree Map tabs
+
+⊞ CODE DIFF (Bottom)
+  • Auto-tracks every property change
+  • Copy diff to clipboard
+
+⤓ EXPORT → Downloads all changes as .txt
+
+KEYBOARD SHORTCUTS
+  Ctrl+Z  → Undo
+  Ctrl+Y  → Redo
+  Delete  → Delete selected node
+  Esc     → Close modal
+`);}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER ALL + INIT
+// ══════════════════════════════════════════════════════════════
+function renderAll(){renderTree();renderEditor();renderPreview();renderDiff();}
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey){e.preventDefault();undoChange();}
+  if((e.ctrlKey||e.metaKey)&&(e.key==='y'||(e.key==='z'&&e.shiftKey))){e.preventDefault();redoChange();}
+  if(e.key==='Delete'&&state.selectedId&&state.selectedId!=='root'){
+    if(!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) deleteNode(state.selectedId);
+  }
+  if(e.key==='Escape') closeModal();
+});
+document.getElementById('modal-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('modal-overlay'))closeModal();});
+
+renderAll();
+toast('PRAGYA UI Editor — 9 components parsed from source','success');
+</script>
+</body>
+</html>
